@@ -19,6 +19,9 @@ from app.diagnostics.checks import (
     check_python,
     run_command,
 )
+from app.services.audio import AudioUnavailableError
+from app.services.audio.backend import RawDevice
+from tests.fakes.audio import FakeBackend
 
 
 def runner_returning(result: CommandResult) -> Any:
@@ -119,30 +122,28 @@ def test_cuda_check_handles_driver_errors() -> None:
     assert result.status is Status.WARNING
 
 
-def _fake_sounddevice(devices: list[dict[str, Any]], default: tuple[int, int]) -> Any:
-    return SimpleNamespace(query_devices=lambda: devices, default=SimpleNamespace(device=default))
-
-
 def test_audio_devices_ok() -> None:
-    devices = [
-        {"name": "Microfone", "max_input_channels": 2, "max_output_channels": 0},
-        {"name": "Alto-falantes", "max_input_channels": 0, "max_output_channels": 2},
-    ]
-    result = check_audio_devices(lambda _name: _fake_sounddevice(devices, (0, 1)))
+    result = check_audio_devices(FakeBackend)
     assert result.status is Status.OK
-    assert result.details["default_input"] == "Microfone"
-    assert result.details["default_output"] == "Alto-falantes"
+    assert result.details["host_api"] == "Windows WASAPI"
+    assert result.details["default_input"] == "Microfone (Realtek(R) Audio)"
+    assert result.details["default_output"] == "Alto-falantes (Realtek(R) Audio)"
 
 
 def test_audio_devices_without_microphone() -> None:
-    devices = [{"name": "Alto-falantes", "max_input_channels": 0, "max_output_channels": 2}]
-    result = check_audio_devices(lambda _name: _fake_sounddevice(devices, (-1, 0)))
+    speakers_only = [RawDevice(4, "Alto-falantes", 1, 0, 2, 48000.0)]
+    result = check_audio_devices(lambda: FakeBackend(raw_devices=speakers_only))
     assert result.status is Status.ERROR
     assert result.details["default_input"] is None
 
 
-def test_audio_devices_skipped_when_not_installed() -> None:
-    assert check_audio_devices(lambda _name: None).status is Status.SKIPPED
+def test_audio_devices_without_portaudio() -> None:
+    def unavailable() -> FakeBackend:
+        raise AudioUnavailableError("PortAudio indisponível")
+
+    result = check_audio_devices(unavailable)
+    assert result.status is Status.ERROR
+    assert "PortAudio" in result.summary
 
 
 # --- Ollama -------------------------------------------------------------------

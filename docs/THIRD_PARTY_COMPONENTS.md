@@ -18,7 +18,7 @@ deles foi copiado para o Jarvis.**
 O Ollama (https://github.com/ollama/ollama, MIT) é usado como **serviço externo** instalado por
 você. Não é clonado como referência.
 
-## 2. Dependências Python em uso (M0)
+## 2. Dependências Python em uso
 
 Versões exatas no `uv.lock`.
 
@@ -29,6 +29,8 @@ Versões exatas no `uv.lock`.
 | uvicorn | BSD-3-Clause | Servidor ASGI |
 | pydantic, pydantic-settings | MIT | Validação e configuração |
 | httpx | BSD-3-Clause | Cliente HTTP (Ollama) |
+| numpy | BSD-3-Clause | Processamento de áudio |
+| sounddevice | MIT | Captura e reprodução; o wheel do Windows inclui o PortAudio (MIT) |
 | pytest *(dev)* | MIT | Testes |
 | ruff *(dev)* | MIT | Lint e formatação |
 | mypy *(dev)* | MIT | Checagem de tipos |
@@ -38,8 +40,6 @@ Versões exatas no `uv.lock`.
 | Pacote | Licença | Marco | Observação |
 |---|---|---|---|
 | faster-whisper / ctranslate2 | MIT | M1 | Silero VAD v6 (MIT) embutido |
-| sounddevice | MIT | M1 | Inclui PortAudio (MIT) |
-| numpy | BSD-3-Clause | M1 | |
 | piper-tts | **GPL-3.0** | M1 | Ver TD-05/TD-12; licença de cada voz no MODEL_CARD |
 | kokoro | Apache-2.0 | M1 (avaliação) | Puxa torch (BSD) e transformers (Apache-2.0) |
 | openwakeword | Apache-2.0 | M4 | Modelos CC BY-NC-SA 4.0 (não comercial) |

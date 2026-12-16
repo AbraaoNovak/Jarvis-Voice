@@ -5,6 +5,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado
+
+- M1, passo 1 (áudio): serviço `app/services/audio` com listagem de dispositivos (só WASAPI no
+  Windows), escolha por nome com fallback para o padrão, captura push-to-talk em memória convertida
+  para 16 kHz mono, medição de nível (dBFS) e reprodução interrompível com volume.
+- `GET /api/audio/devices`.
+- `jarvis-mic-test`: grava com medidor de nível ao vivo, diagnostica o sinal (silêncio, volume
+  baixo, saturação, privacidade do Windows) e reproduz a gravação.
+- `jarvis-doctor` passa a listar os dispositivos reais com o mesmo serviço.
+- Dependências: `numpy`, `sounddevice`.
+
 ### Alterado
 
 - Documentado o uso de duas máquinas (notebook de desenvolvimento verificado e desktop de uso

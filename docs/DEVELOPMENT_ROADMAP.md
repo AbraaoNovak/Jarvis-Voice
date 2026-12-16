@@ -24,6 +24,9 @@ Sequência proposta (cada passo testado antes do próximo):
 
 1. **Áudio:** listar e escolher dispositivos, capturar com push-to-talk, medir o nível real, tocar
    áudio. Teste de microfone na interface.
+   - [x] Serviço de áudio, `GET /api/audio/devices` e `jarvis-mic-test` (testados com backend falso)
+   - [ ] Validado no hardware real (notebook e desktop)
+   - [ ] Teste de microfone na interface (junto com o passo 6)
 2. **STT:** provider faster-whisper, benchmark de modelos em pt-BR e escolha do modelo padrão.
    Fallback para CPU.
 3. **LLM:** provider Ollama com streaming e seleção do modelo entre os instalados.

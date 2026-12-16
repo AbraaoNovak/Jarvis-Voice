@@ -87,7 +87,7 @@ api  ──▶  services  ──▶  core
   usam fakes.
 - `core/` não importa nada de `services/` ou `api/`.
 
-## 5. Estrutura atual (M0)
+## 5. Estrutura atual (M1 em andamento)
 
 ```
 app/
@@ -96,7 +96,13 @@ app/
   core/logging_config.py  logs JSON/console com correlation ID (só stdlib)
   core/middleware.py   ASGI puro: X-Request-ID, headers de segurança, latência
   api/health.py        GET /api/health
-  diagnostics/         checagens de ambiente, CLI `jarvis-doctor`
+  api/audio.py         GET /api/audio/devices
+  services/audio/      backend.py   único módulo que usa sounddevice (PortAudio)
+                       devices.py   listagem (WASAPI no Windows) e escolha por nome
+                       capture.py   push-to-talk em memória, saída 16 kHz mono float32
+                       playback.py  reprodução interrompível, com volume
+                       dsp.py       nível (dBFS), mono, reamostragem (só NumPy)
+  diagnostics/         checagens de ambiente: `jarvis-doctor`, `jarvis-mic-test`
 tests/unit, tests/integration
 scripts/fetch_references.py   baixa as referências nos commits auditados
 references/manifest.toml      lista auditada de repositórios de referência

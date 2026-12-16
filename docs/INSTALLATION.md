@@ -57,7 +57,7 @@ exatas do `uv.lock`.
 uv run jarvis-doctor
 ```
 
-Exemplo de saída esperada no M0 (os itens `[ -- ]` só são instalados no M1):
+Exemplo de saída esperada (o item `[ -- ]` é instalado num passo seguinte do M1):
 
 ```
 [ OK ]   python         Python 3.12.
@@ -65,7 +65,7 @@ Exemplo de saída esperada no M0 (os itens `[ -- ]` só são instalados no M1):
 [ OK ]   git            git version 2.x
 [ OK ]   nvidia_gpu     NVIDIA GeForce RTX 5060 Ti, 16311 MiB, driver ..., compute capability 12.0.
 [ -- ]   stt_cuda       ctranslate2 não instalado (instalado no M1).
-[ -- ]   audio_devices  sounddevice não instalado (instalado no M1).
+[ OK ]   audio_devices  2 entrada(s), 1 saída(s). Teste com 'jarvis-mic-test'.
 [ OK ]   ollama         Ollama x.y.z com N modelo(s).
 ```
 

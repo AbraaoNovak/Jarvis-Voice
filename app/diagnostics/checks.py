@@ -21,6 +21,13 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings
+from app.services.audio import (
+    AudioBackend,
+    AudioUnavailableError,
+    DeviceKind,
+    list_devices,
+    load_backend,
+)
 
 SUPPORTED_PYTHON = ((3, 11), (3, 12))
 RECOMMENDED_PYTHON = (3, 12)
@@ -198,15 +205,11 @@ def check_ctranslate2_cuda(loader: ModuleLoader = optional_import) -> CheckResul
     )
 
 
-def check_audio_devices(loader: ModuleLoader = optional_import) -> CheckResult:
-    sounddevice = loader("sounddevice")
-    if sounddevice is None:
-        return CheckResult(
-            "audio_devices", Status.SKIPPED, "sounddevice não instalado (instalado no M1)."
-        )
+def check_audio_devices(loader: Callable[[], AudioBackend] = load_backend) -> CheckResult:
     try:
-        devices = list(sounddevice.query_devices())
-        default_input, default_output = sounddevice.default.device
+        devices = list_devices(loader())
+    except AudioUnavailableError as exc:
+        return CheckResult("audio_devices", Status.ERROR, str(exc))
     except Exception as exc:
         return CheckResult(
             "audio_devices",
@@ -214,17 +217,20 @@ def check_audio_devices(loader: ModuleLoader = optional_import) -> CheckResult:
             "Falha ao consultar dispositivos de áudio.",
             {"error": type(exc).__name__},
         )
-    inputs = [d["name"] for d in devices if d.get("max_input_channels", 0) > 0]
-    outputs = [d["name"] for d in devices if d.get("max_output_channels", 0) > 0]
 
-    def name_of(index: int) -> str | None:
-        return devices[index]["name"] if 0 <= index < len(devices) else None
+    def names(kind: DeviceKind) -> list[str]:
+        return [d.name for d in devices if d.supports(kind)]
 
+    def default_name(kind: DeviceKind) -> str | None:
+        return next((d.name for d in devices if d.supports(kind) and d.is_default(kind)), None)
+
+    inputs, outputs = names(DeviceKind.INPUT), names(DeviceKind.OUTPUT)
     details = {
+        "host_api": devices[0].host_api if devices else None,
         "inputs": inputs,
         "outputs": outputs,
-        "default_input": name_of(default_input),
-        "default_output": name_of(default_output),
+        "default_input": default_name(DeviceKind.INPUT),
+        "default_output": default_name(DeviceKind.OUTPUT),
     }
     if not inputs or not outputs:
         missing = "entrada (microfone)" if not inputs else "saída (alto-falante)"
@@ -234,7 +240,7 @@ def check_audio_devices(loader: ModuleLoader = optional_import) -> CheckResult:
     return CheckResult(
         "audio_devices",
         Status.OK,
-        f"{len(inputs)} entrada(s), {len(outputs)} saída(s).",
+        f"{len(inputs)} entrada(s), {len(outputs)} saída(s). Teste com 'jarvis-mic-test'.",
         details,
     )
 
