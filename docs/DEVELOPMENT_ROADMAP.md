@@ -1,0 +1,81 @@
+# Roteiro de Desenvolvimento
+
+Princípio: cada marco entrega algo **funcionando e testado**. Um sistema pequeno que funciona vale
+mais que uma arquitetura enorme e inacabada.
+
+## M0 · Pesquisa e Fundação: ✅ concluído (aguardando sua validação)
+
+- [x] Ambiente, repositório alvo e 7 repositórios de referência inspecionados; licenças e commits registrados
+- [x] Documentação: pesquisa, arquitetura, decisões, segurança, roteiro, terceiros, instalação
+- [x] Projeto Python reproduzível (`uv`, `uv.lock`, Python 3.12)
+- [x] Backend mínimo: config validada, logging estruturado, middlewares de segurança, `/api/health`
+- [x] `jarvis-doctor`: diagnóstico de GPU, CUDA, áudio e Ollama para rodar no Windows
+- [x] CI (Windows + Ubuntu): lint, tipos e testes
+- [ ] **Você:** rodar `uv run jarvis-doctor --json` no Windows e compartilhar a saída
+- [ ] **Você:** escolher a licença (TD-12)
+
+**Aceite:** arquitetura documentada, setup reproduzível e repositório limpo.
+
+## M1 · Primeira Conversa Local
+
+Sequência proposta (cada passo testado antes do próximo):
+
+1. **Áudio:** listar e escolher dispositivos, capturar com push-to-talk, medir o nível real, tocar
+   áudio. Teste de microfone na interface.
+2. **STT:** provider faster-whisper, benchmark de modelos em pt-BR e escolha do modelo padrão.
+   Fallback para CPU.
+3. **LLM:** provider Ollama com streaming e seleção do modelo entre os instalados.
+4. **TTS:** provider Piper (voz pt-BR), síntese por frase e reprodução com interrupção.
+5. **Orquestrador:** máquina de estados e eventos via WebSocket.
+6. **Interface React:** painel (status do assistente, microfone, dispositivos, modelo, GPU, conversa,
+   controle de voz, atividade) com tema escuro próprio.
+7. **Avaliação do Kokoro** como segundo TTS (teste de audição).
+
+**Aceite:** apertar o botão, falar em português, ver a transcrição e a resposta e **ouvir** a
+resposta, tudo sem nuvem.
+
+## M2 · Memória Persistente
+
+SQLite e Alembic; conversas salvas; preferências; ver, editar e apagar memória; histórico na
+interface; **autenticação local (Argon2id) e papéis**. A autenticação vem aqui, antes de qualquer
+dado persistente sensível.
+
+**Aceite:** o assistente recupera contexto armazenado e autorizado.
+
+## M3 · Base de Conhecimento
+
+Upload validado de PDF, TXT, MD, DOCX e HTML; extração, divisão em trechos (chunks) e embeddings
+locais (Ollama); busca vetorial; RAG com **citações verificáveis**; gestão de documentos;
+mitigação de prompt injection.
+
+**Aceite:** perguntas sobre documentos enviados com fontes verificáveis.
+
+## M4 · Voz Avançada
+
+VAD; wake word local ("hey jarvis" e, depois, "Jarvis" treinado); interrupção por voz (barge-in);
+TTS em streaming; configurações de voz e áudio.
+
+**Aceite:** ativar o Jarvis sem as mãos e conversar com naturalidade.
+
+## M5 · Ferramentas e Automação
+
+Registro de ferramentas (schema, permissão, risco, timeout, auditoria); ferramentas só leitura do
+sistema; integrações configuráveis; Home Assistant opcional.
+
+**Aceite:** executa apenas operações autorizadas e registra todas.
+
+## M6 · Compatibilidade com Nuvem
+
+Provedor de LLM externo opcional, com aviso; configuração remota segura; migração para PostgreSQL;
+backup e restauração; documentação de deploy com HTTPS.
+
+**Aceite:** o backend migra sem reescrever o núcleo.
+
+## M7 · Pesquisa de Integração com o Echo Dot
+
+Plano: o Jarvis expõe Wyoming (STT e TTS) e chat estilo OpenAI; o Echo Dot 4 com TECHO5 vira
+satélite. Inclui: estudar o repasse de *tool calls* que o TECHO5 espera; mapear os riscos de
+hardware (solda, pad de 12 V, somente 2 unidades testadas); plano de recuperação.
+**Nenhuma gravação de firmware sem sua aprovação explícita.**
+
+**Aceite:** plano de integração documentado e validado tecnicamente.

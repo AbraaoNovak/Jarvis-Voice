@@ -1,0 +1,125 @@
+# Arquitetura
+
+## 1. Princípios
+
+1. **Local primeiro.** Tudo funciona offline no Windows. A nuvem é um provedor opcional, que você
+   liga explicitamente.
+2. **Monólito modular.** Um único processo Python com serviços bem separados. É simples de instalar
+   e depurar, e cada serviço pode virar um processo à parte depois, se for preciso.
+3. **Provedores atrás de interfaces.** STT, TTS, LLM, wake word e fonte de áudio são `Protocol`s.
+   Trocar o Piper pelo Kokoro, ou o Ollama por uma API na nuvem, não mexe na lógica de negócio.
+4. **O backend é a fonte da verdade.** A interface só exibe estado real (nível do microfone, fase do
+   pipeline) e envia comandos. Permissões são sempre verificadas no backend.
+5. **Criar só o que tem propósito.** Os diretórios abaixo surgem no marco que os usa.
+
+## 2. Visão geral
+
+```
+┌──────────────────────────── Computador Windows ─────────────────────────────┐
+│                                                                             │
+│  Navegador ── React + TS (Vite) ──── REST /api/*  ·  WebSocket /api/ws ──┐  │
+│                                                                          │  │
+│  ┌───────────────────────── Backend FastAPI (127.0.0.1) ──────────────────▼┐ │
+│  │ api/        rotas finas: validação, auth, serialização                   │ │
+│  │ core/       config · logging · middleware · erros · event bus            │ │
+│  │ services/                                                                 │ │
+│  │   voice/    orquestrador do pipeline (máquina de estados)                │ │
+│  │   audio/    fontes (microfone local, satélite) · reprodução · níveis     │ │
+│  │   stt/      Protocol SpeechToText  → FasterWhisper                       │ │
+│  │   tts/      Protocol TextToSpeech  → Piper · Kokoro                      │ │
+│  │   ai/       Protocol ChatModel     → Ollama · (nuvem opcional) · router  │ │
+│  │   wakeword/ Protocol WakeWordDetector → openWakeWord           (M4)      │ │
+│  │   memory/ knowledge/ tools/ security/                          (M2–M5)   │ │
+│  │ database/   SQLite (SQLAlchemy + Alembic)                      (M2)      │ │
+│  │ diagnostics/ checagens de ambiente (CLI e painel)                        │ │
+│  └───────────────┬──────────────────────────┬────────────────────────────┘ │
+│        sounddevice (WASAPI)          HTTP local                             │
+│        microfone / alto-falantes     Ollama :11434 (GPU)                    │
+└─────────────────────────────────────────────────────────────────────────────┘
+                    ▲  (fase 4, opcional)
+                    │  Wyoming STT/TTS + chat estilo OpenAI
+            Echo Dot 4 com TECHO5 (satélite)
+```
+
+## 3. Pipeline de voz (M1)
+
+Máquina de estados do orquestrador. Cada transição gera um evento enviado pelo WebSocket:
+
+```
+IDLE ──(segurar botão)──▶ LISTENING ──(soltar)──▶ TRANSCRIBING ──▶ THINKING ──▶ SPEAKING ──▶ IDLE
+  ▲                           │                        │               │            │
+  └──────────── erro / cancelar / "parar" ─────────────┴───────────────┴────────────┘
+```
+
+- **Captura:** o backend abre o microfone escolhido com `sounddevice` na taxa nativa, converte para
+  mono e reamostra para 16 kHz em `float32`. Os níveis RMS e de pico (~20 por segundo) vão para a
+  interface, para medir o microfone de verdade.
+- **Áudio fica em memória.** Nenhuma gravação vai para o disco, a menos que você ative a retenção.
+- **STT:** faster-whisper com `language="pt"` e o VAD Silero embutido, para cortar o silêncio.
+- **LLM:** streaming do Ollama. Os tokens aparecem na tela conforme chegam.
+- **TTS:** o texto é dividido em frases. Cada frase é sintetizada e tocada assim que fica pronta
+  (*pipelining*), o que reduz a latência até a primeira fala.
+- **Interrupção:** "parar" cancela as tarefas assíncronas em andamento (LLM e TTS) e esvazia a fila
+  de reprodução.
+
+### Por que o microfone é capturado no backend, e não no navegador
+
+| | Backend (`sounddevice`) ✅ | Navegador (`getUserMedia`) |
+|---|---|---|
+| Escolher o dispositivo do Windows | Sim, todos os dispositivos | Limitado |
+| Wake word com a interface fechada (M4) | Sim | Não |
+| Mesmo modelo do satélite Echo Dot | Sim: "fonte de áudio" plugável | Não |
+| Acesso remoto | Precisa de outro transporte | Funciona com HTTPS |
+
+A fonte de áudio é uma interface (`AudioSource`). O navegador, ou um satélite, pode virar outra
+implementação depois, sem mudar o orquestrador.
+
+## 4. Camadas e dependências
+
+```
+api  ──▶  services  ──▶  core
+ │           │
+ └──▶ schemas (Pydantic)   providers concretos só são criados em main.py (composição)
+```
+
+- `api/` não contém lógica de negócio. `services/` não conhece HTTP.
+- Providers são injetados no orquestrador, que recebe interfaces e não classes concretas. Os testes
+  usam fakes.
+- `core/` não importa nada de `services/` ou `api/`.
+
+## 5. Estrutura atual (M0)
+
+```
+app/
+  main.py              fábrica create_app() e entry point `jarvis`
+  core/config.py       Settings (pydantic-settings, prefixo JARVIS_), trava de exposição de rede
+  core/logging_config.py  logs JSON/console com correlation ID (só stdlib)
+  core/middleware.py   ASGI puro: X-Request-ID, headers de segurança, latência
+  api/health.py        GET /api/health
+  diagnostics/         checagens de ambiente, CLI `jarvis-doctor`
+tests/unit, tests/integration
+scripts/fetch_references.py   baixa as referências nos commits auditados
+references/manifest.toml      lista auditada de repositórios de referência
+```
+
+## 6. Configuração
+
+Uma única classe `Settings`, validada na inicialização. As fontes, em ordem de precedência, são:
+variáveis de ambiente `JARVIS_*`, depois `.env`, depois os padrões. Valores inválidos impedem a
+inicialização com mensagem clara. Segredos nunca têm valor padrão.
+
+## 7. Observabilidade
+
+- Cada requisição recebe um ID de correlação (`X-Request-ID`), presente em todos os logs dela.
+- Log de latência por requisição (método, rota e status; **sem query string**). Do M1 em diante,
+  também os tempos de STT, LLM e TTS e o uso de VRAM.
+- **Conteúdo de conversas nunca vai para o log** por padrão.
+
+## 8. Evolução prevista
+
+| Fase | Mudança | Por que a arquitetura aguenta |
+|---|---|---|
+| M2 | SQLite e memória | Repositórios atrás de interfaces; Alembic desde o início |
+| M3 | Base vetorial | `knowledge/` isolado; vetor e metadados com IDs estáveis |
+| M6 | PostgreSQL e LLM na nuvem | SQLAlchemy abstrai o banco; `ChatModel` abstrai o provedor |
+| M7 | Echo Dot como satélite | Nova `AudioSource` mais servidores Wyoming e OpenAI-compat. O núcleo não muda |

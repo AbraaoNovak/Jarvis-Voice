@@ -1,0 +1,280 @@
+"""Individual environment checks.
+
+Every check is side-effect free, never raises, and receives its external
+dependencies (command runner, module loader, HTTP client) as parameters so it
+can be tested without the real hardware. User-facing text is Portuguese.
+"""
+
+from __future__ import annotations
+
+import importlib
+import platform
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from enum import StrEnum
+from types import ModuleType
+from typing import Any
+
+import httpx
+
+from app.core.config import Settings
+
+SUPPORTED_PYTHON = ((3, 11), (3, 12))
+RECOMMENDED_PYTHON = (3, 12)
+MIN_RECOMMENDED_VRAM_MIB = 6 * 1024
+
+
+class Status(StrEnum):
+    OK = "ok"
+    WARNING = "warning"
+    ERROR = "error"
+    SKIPPED = "skipped"
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    name: str
+    status: Status
+    summary: str
+    details: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class CommandResult:
+    found: bool
+    succeeded: bool
+    stdout: str = ""
+
+
+CommandRunner = Callable[[Sequence[str]], CommandResult]
+ModuleLoader = Callable[[str], ModuleType | None]
+
+
+def run_command(args: Sequence[str], timeout: float = 10.0) -> CommandResult:
+    """Run a fixed executable with fixed arguments. Never uses a shell."""
+    executable = shutil.which(args[0])
+    if executable is None:
+        return CommandResult(found=False, succeeded=False)
+    try:
+        completed = subprocess.run(  # noqa: S603 - executable resolved, args are constants
+            [executable, *args[1:]],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return CommandResult(found=True, succeeded=False)
+    return CommandResult(
+        found=True, succeeded=completed.returncode == 0, stdout=completed.stdout.strip()
+    )
+
+
+def optional_import(module_name: str) -> ModuleType | None:
+    """Import a module that belongs to a later milestone, if it is installed."""
+    try:
+        return importlib.import_module(module_name)
+    except Exception:  # broken native libraries raise more than ImportError
+        return None
+
+
+def check_python(version: tuple[int, int] | None = None) -> CheckResult:
+    major_minor = version or (sys.version_info.major, sys.version_info.minor)
+    shown = f"{major_minor[0]}.{major_minor[1]}"
+    details = {"version": shown, "executable": sys.executable}
+    if major_minor not in SUPPORTED_PYTHON:
+        return CheckResult(
+            "python",
+            Status.ERROR,
+            f"Python {shown} não suportado. Use Python 3.12.",
+            details,
+        )
+    if major_minor != RECOMMENDED_PYTHON:
+        return CheckResult("python", Status.WARNING, f"Python {shown}; recomendado 3.12.", details)
+    return CheckResult("python", Status.OK, f"Python {shown}.", details)
+
+
+def check_platform() -> CheckResult:
+    details = {
+        "system": platform.system(),
+        "release": platform.release(),
+        "machine": platform.machine(),
+    }
+    summary = f"{details['system']} {details['release']} ({details['machine']})."
+    return CheckResult("platform", Status.OK, summary, details)
+
+
+def check_git(runner: CommandRunner = run_command) -> CheckResult:
+    result = runner(["git", "--version"])
+    if not result.found:
+        return CheckResult("git", Status.ERROR, "Git não encontrado no PATH.")
+    if not result.succeeded:
+        return CheckResult("git", Status.ERROR, "Git encontrado, mas não respondeu.")
+    return CheckResult("git", Status.OK, result.stdout, {"version": result.stdout})
+
+
+def _parse_nvidia_smi(stdout: str) -> list[dict[str, Any]]:
+    gpus: list[dict[str, Any]] = []
+    for line in stdout.splitlines():
+        parts = [part.strip() for part in line.split(",")]
+        if len(parts) != 4:
+            continue
+        name, driver, memory, compute_capability = parts
+        try:
+            memory_mib = int(float(memory))
+        except ValueError:
+            continue
+        gpus.append(
+            {
+                "name": name,
+                "driver": driver,
+                "memory_mib": memory_mib,
+                "compute_capability": compute_capability,
+            }
+        )
+    return gpus
+
+
+def check_nvidia_gpu(runner: CommandRunner = run_command) -> CheckResult:
+    result = runner(
+        [
+            "nvidia-smi",
+            "--query-gpu=name,driver_version,memory.total,compute_cap",
+            "--format=csv,noheader,nounits",
+        ]
+    )
+    if not result.found:
+        return CheckResult(
+            "nvidia_gpu",
+            Status.WARNING,
+            "nvidia-smi não encontrado: sem GPU NVIDIA, IA e voz rodarão na CPU.",
+        )
+    gpus = _parse_nvidia_smi(result.stdout) if result.succeeded else []
+    if not gpus:
+        return CheckResult(
+            "nvidia_gpu",
+            Status.WARNING,
+            "nvidia-smi não retornou dados de GPU. Verifique o driver NVIDIA.",
+        )
+    best = max(gpus, key=lambda gpu: gpu["memory_mib"])
+    status = Status.OK if best["memory_mib"] >= MIN_RECOMMENDED_VRAM_MIB else Status.WARNING
+    summary = (
+        f"{best['name']}, {best['memory_mib']} MiB, driver {best['driver']}, "
+        f"compute capability {best['compute_capability']}."
+    )
+    return CheckResult("nvidia_gpu", status, summary, {"gpus": gpus})
+
+
+def check_ctranslate2_cuda(loader: ModuleLoader = optional_import) -> CheckResult:
+    """CTranslate2 is faster-whisper's engine; this tests whether it can use CUDA."""
+    ctranslate2 = loader("ctranslate2")
+    if ctranslate2 is None:
+        return CheckResult(
+            "stt_cuda", Status.SKIPPED, "ctranslate2 não instalado (instalado no M1)."
+        )
+    try:
+        device_count = int(ctranslate2.get_cuda_device_count())
+        compute_types = (
+            sorted(ctranslate2.get_supported_compute_types("cuda")) if device_count else []
+        )
+    except Exception as exc:
+        return CheckResult(
+            "stt_cuda",
+            Status.WARNING,
+            "ctranslate2 não conseguiu consultar a CUDA; STT usará a CPU.",
+            {"error": type(exc).__name__},
+        )
+    details = {"version": getattr(ctranslate2, "__version__", "?"), "devices": device_count}
+    if device_count == 0:
+        return CheckResult(
+            "stt_cuda", Status.WARNING, "CUDA indisponível para o STT; usará a CPU.", details
+        )
+    details["compute_types"] = compute_types
+    return CheckResult(
+        "stt_cuda", Status.OK, f"CUDA disponível para o STT ({device_count} GPU).", details
+    )
+
+
+def check_audio_devices(loader: ModuleLoader = optional_import) -> CheckResult:
+    sounddevice = loader("sounddevice")
+    if sounddevice is None:
+        return CheckResult(
+            "audio_devices", Status.SKIPPED, "sounddevice não instalado (instalado no M1)."
+        )
+    try:
+        devices = list(sounddevice.query_devices())
+        default_input, default_output = sounddevice.default.device
+    except Exception as exc:
+        return CheckResult(
+            "audio_devices",
+            Status.ERROR,
+            "Falha ao consultar dispositivos de áudio.",
+            {"error": type(exc).__name__},
+        )
+    inputs = [d["name"] for d in devices if d.get("max_input_channels", 0) > 0]
+    outputs = [d["name"] for d in devices if d.get("max_output_channels", 0) > 0]
+
+    def name_of(index: int) -> str | None:
+        return devices[index]["name"] if 0 <= index < len(devices) else None
+
+    details = {
+        "inputs": inputs,
+        "outputs": outputs,
+        "default_input": name_of(default_input),
+        "default_output": name_of(default_output),
+    }
+    if not inputs or not outputs:
+        missing = "entrada (microfone)" if not inputs else "saída (alto-falante)"
+        return CheckResult(
+            "audio_devices", Status.ERROR, f"Nenhum dispositivo de {missing}.", details
+        )
+    return CheckResult(
+        "audio_devices",
+        Status.OK,
+        f"{len(inputs)} entrada(s), {len(outputs)} saída(s).",
+        details,
+    )
+
+
+def check_ollama(base_url: str, client: httpx.Client | None = None) -> CheckResult:
+    owns_client = client is None
+    http = client or httpx.Client(timeout=3.0)
+    try:
+        version = http.get(f"{base_url}/api/version").raise_for_status().json().get("version")
+        tags = http.get(f"{base_url}/api/tags").raise_for_status().json()
+    except (httpx.HTTPError, ValueError):
+        return CheckResult(
+            "ollama",
+            Status.WARNING,
+            f"Ollama não respondeu em {base_url}. Instale-o ou inicie-o (necessário no M1).",
+        )
+    finally:
+        if owns_client:
+            http.close()
+    models = sorted(m.get("name", "?") for m in tags.get("models", []) if isinstance(m, dict))
+    details = {"version": version, "models": models}
+    if not models:
+        return CheckResult(
+            "ollama",
+            Status.WARNING,
+            f"Ollama {version} ativo, mas sem modelos. Baixe um com 'ollama pull'.",
+            details,
+        )
+    return CheckResult(
+        "ollama", Status.OK, f"Ollama {version} com {len(models)} modelo(s).", details
+    )
+
+
+def run_all_checks(settings: Settings) -> list[CheckResult]:
+    return [
+        check_python(),
+        check_platform(),
+        check_git(),
+        check_nvidia_gpu(),
+        check_ctranslate2_cuda(),
+        check_audio_devices(),
+        check_ollama(str(settings.ollama_base_url).rstrip("/")),
+    ]

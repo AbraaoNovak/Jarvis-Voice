@@ -1,0 +1,85 @@
+"""Centralized, validated application settings.
+
+Values come from environment variables prefixed with ``JARVIS_`` or from a local
+``.env`` file. Secrets must never have defaults in source code.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import AnyHttpUrl, Field, ValidationError, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Environment = Literal["development", "production", "test"]
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+LogFormat = Literal["console", "json"]
+
+
+def is_loopback_host(host: str) -> bool:
+    """Return True when ``host`` only accepts connections from this computer."""
+    if host.strip().lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        # Any other hostname may resolve to a network interface.
+        return False
+
+
+class Settings(BaseSettings):
+    """Application settings. Defaults are safe for a single local user."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="JARVIS_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    environment: Environment = "development"
+
+    host: str = "127.0.0.1"
+    port: int = Field(default=8765, ge=1, le=65535)
+    allow_network_exposure: bool = False
+
+    log_level: LogLevel = "INFO"
+    log_format: LogFormat = "console"
+
+    data_dir: Path = Path("data")
+
+    ollama_base_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:11434")
+
+    @model_validator(mode="after")
+    def _refuse_accidental_network_exposure(self) -> Settings:
+        if not is_loopback_host(self.host) and not self.allow_network_exposure:
+            raise ValueError(
+                f"JARVIS_HOST={self.host!r} would expose Jarvis to the network. "
+                "Use 127.0.0.1, or set JARVIS_ALLOW_NETWORK_EXPOSURE=true explicitly."
+            )
+        return self
+
+    @property
+    def api_docs_enabled(self) -> bool:
+        """Interactive API docs are only served during development."""
+        return self.environment == "development"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return the process-wide settings instance."""
+    return Settings()
+
+
+def get_settings_or_exit() -> Settings:
+    """For command line entry points: report invalid configuration without a traceback."""
+    try:
+        return get_settings()
+    except ValidationError as exc:
+        problems = "\n".join(f"  - {error['msg']}" for error in exc.errors())
+        raise SystemExit(
+            f"Configuração inválida (variáveis JARVIS_* ou .env):\n{problems}"
+        ) from None

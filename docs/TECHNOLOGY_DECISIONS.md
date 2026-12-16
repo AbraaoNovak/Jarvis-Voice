@@ -1,0 +1,110 @@
+# Decisões Técnicas
+
+Cada decisão traz as alternativas, o motivo e quando revisitá-la. Status: **Aceita**, **Proposta**
+(será confirmada por medição no marco indicado) ou **Pendente** (depende do proprietário).
+
+## TD-01 · Python 3.12 + uv: Aceita
+
+- **Alternativas:** pip + venv; Poetry; Conda.
+- **Motivo:** o `uv` instala o próprio Python no Windows, resolve dependências para todas as
+  plataformas num `uv.lock` versionado (instalação reproduzível) e é muito mais rápido. O 3.12 foi
+  escolhido porque o `kokoro` exige `<3.13`. O `requires-python` é `>=3.11,<3.13`.
+- **Revisitar:** quando o kokoro e o ctranslate2 suportarem o 3.13.
+
+## TD-02 · FastAPI, monólito modular: Aceita
+
+- **Alternativas:** Flask (sem async nem WebSocket nativos); microserviços (complexidade operacional
+  sem benefício para um usuário só).
+- **Motivo:** async nativo (streaming do LLM, WebSocket), validação por Pydantic e OpenAPI.
+- **Detalhe:** os middlewares são ASGI puros (não `BaseHTTPMiddleware`), para não quebrar streaming
+  e WebSocket.
+
+## TD-03 · STT: faster-whisper: Proposta (modelo escolhido no M1)
+
+- **Alternativas:** openai-whisper (PyTorch, mais lento); whisper.cpp (bindings Python menos
+  maduros); Vosk (precisão inferior em pt-BR).
+- **Motivo:** melhor relação entre precisão e latência em GPU NVIDIA, com fallback para CPU int8 e
+  VAD Silero embutido.
+- **Critério do M1:** medir `large-v3-turbo`, `large-v3` e `medium` num conjunto fixo de frases em
+  pt-BR (taxa de erro de palavras e latência) e escolher o modelo padrão. Fica configurável.
+- **Risco:** CUDA em Blackwell (`sm_120`). Ver o [RESEARCH_REPORT §2](RESEARCH_REPORT.md#2-hardware-alvo-declarado-ainda-não-verificado).
+
+## TD-04 · LLM local: Ollama: Aceita
+
+- **Alternativas:** llama.cpp server (mais controle, mais manutenção); vLLM (não roda nativo no
+  Windows); LM Studio (proprietário).
+- **Motivo:** instalação simples no Windows, CUDA própria, gestão de modelos e API de streaming.
+- **Regra:** o modelo é escolhido entre os instalados (`/api/tags`), nunca fixado no código.
+- **Integração:** API nativa `/api/chat` via `httpx` assíncrono, sem SDK extra.
+
+## TD-05 · TTS: Proposta
+
+- **Decisão:** interface `TextToSpeech`. **O Piper é o padrão do M1** (leve, tempo real na CPU,
+  4 vozes pt-BR). O **Kokoro** entra como segundo provedor, e a escolha final sai de um teste de
+  audição em pt-BR.
+- **Por que não o Kokoro primeiro:** depende de PyTorch e transformers (vários GB; no Blackwell exige
+  build CUDA 12.8). O Piper tira esse risco do caminho crítico do M1.
+- **Licença:** o Piper atual é GPL-3.0. Ele é declarado como dependência e não é copiado. Se o
+  Jarvis for distribuído com ele, o conjunto segue a GPL-3.0, o que é compatível com MIT ou
+  Apache-2.0 (ver TD-12). A licença de cada voz é verificada no MODEL_CARD.
+- **TTS na CPU por padrão:** deixa a VRAM para o STT e o LLM.
+
+## TD-06 · Áudio: sounddevice (PortAudio/WASAPI): Proposta (M1)
+
+- **Alternativas:** PyAudio (manutenção irregular); `pyaudiowpatch`; APIs nativas do Windows (sem
+  portabilidade).
+- **Motivo:** wheels com PortAudio incluído, callbacks em NumPy e acesso a WASAPI.
+- **Cuidado:** no modo compartilhado do WASAPI, o dispositivo dita a taxa. Capturamos na taxa nativa
+  e reamostramos para 16 kHz.
+
+## TD-07 · VAD: Silero v6 do faster-whisper: Proposta (M1/M4)
+
+Reaproveita o ONNX que já vem no faster-whisper, sem PyTorch e sem dependência nova.
+
+## TD-08 · Wake word: openWakeWord: Proposta (M4)
+
+Começa com o modelo pronto "hey jarvis" (CC BY-NC-SA, uso pessoal). "Jarvis" sozinho exige treinar
+um modelo, o que fica para o M4.
+
+## TD-09 · Frontend: React + TypeScript + Vite: Aceita (M1)
+
+- **Em desenvolvimento:** o proxy do Vite encaminha `/api` ao backend, na mesma origem, sem
+  precisar liberar CORS.
+- **Em produção:** o FastAPI serve o build estático. Uma porta, uma origem.
+
+## TD-10 · Persistência: SQLite + SQLAlchemy 2 + Alembic: Proposta (M2)
+
+O ORM e as migrações desde o primeiro dia permitem migrar para PostgreSQL no M6 sem reescrever.
+**Base vetorial (M3):** comparar Qdrant em modo local embutido (mesma API do servidor, o que
+facilita a nuvem), Chroma e sqlite-vec (um arquivo só). A decisão será por medição.
+
+## TD-11 · Logging com a biblioteca padrão: Aceita
+
+Formatter JSON e ID de correlação em cerca de 80 linhas, sem `structlog`. Isso evita uma dependência
+para algo pequeno.
+
+## TD-12 · Licença do projeto: Pendente
+
+O repositório está sem licença, o que equivale a **todos os direitos reservados**. Escolher a
+licença é decisão do proprietário. Opções:
+
+| Licença | Prós | Contras |
+|---|---|---|
+| **Apache-2.0** (recomendada) | Permissiva, com concessão de patentes; combina com GPL-3.0, openWakeWord e Kokoro | Exige NOTICE |
+| MIT | A mais simples e permissiva | Sem cláusula de patentes |
+| GPL-3.0 | Alinhada ao Piper; mantém derivados abertos | Restringe quem reutiliza |
+| Nenhuma | Controle total | Ninguém pode legalmente reutilizar ou contribuir |
+
+## TD-13 · Integração com o Echo Dot por protocolos padrão: Proposta (M7)
+
+- **Decisão:** o Jarvis vai expor servidores **Wyoming** (STT e TTS) e um endpoint de chat **no
+  estilo OpenAI**, que o TECHO5 já consome no modo "voice without Home Assistant".
+- **Alternativas:** cliente próprio da API ESPHome falando com o `echod` (o Jarvis faria o papel do
+  Home Assistant; mais trabalho e protocolo mais complexo); firmware próprio (alto risco, sem
+  necessidade).
+- **Motivo:** zero firmware, protocolos documentados, e o Jarvis continua independente do TECHO5.
+
+## TD-14 · CI no GitHub Actions: Aceita
+
+Matriz Windows e Ubuntu, `uv sync --locked`, ruff, mypy (strict) e pytest. As actions são fixadas
+por SHA de commit, e o `GITHUB_TOKEN` só tem permissão de leitura.

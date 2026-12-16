@@ -1,0 +1,65 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Node / frontend ---
+node_modules/
+frontend/dist/
+
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# --- Runtime data: private, never commit ---
+# Databases, uploaded documents, embeddings, cache and audio recordings.
+data/*
+!data/README.md
+
+# --- Model weights (downloaded at runtime) ---
+models/
+*.onnx
+*.tflite
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.gguf
+
+# --- Audio recordings ---
+*.wav
+*.mp3
+*.flac
+*.ogg
+
+# --- Third-party reference repositories (fetched by scripts/fetch_references.py) ---
+references/*
+!references/README.md
+!references/manifest.toml
+
+# --- Logs ---
+logs/
+*.log
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp

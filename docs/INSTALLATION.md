@@ -1,0 +1,118 @@
+# Instalação (Windows 11)
+
+> Os comandos abaixo foram validados no Linux (container de desenvolvimento) e no CI com Windows.
+> Na sua máquina, a confirmação vem pelo `jarvis-doctor`.
+
+## 1. Pré-requisitos
+
+Abra o **PowerShell** (não precisa ser administrador).
+
+**Git:**
+
+```powershell
+winget install --id Git.Git -e
+```
+
+**uv** (gerencia o Python e as dependências; instala o Python 3.12 sozinho):
+
+```powershell
+winget install --id astral-sh.uv -e
+```
+
+Feche e reabra o PowerShell, depois confira:
+
+```powershell
+git --version
+uv --version
+```
+
+**Driver NVIDIA** atualizado (para a RTX 5060 Ti, um driver com suporte a CUDA 12.8 ou mais
+recente). Confira:
+
+```powershell
+nvidia-smi
+```
+
+**Ollama** (necessário a partir do M1): instale pelo site oficial (https://ollama.com) e confira:
+
+```powershell
+ollama --version
+ollama list
+```
+
+## 2. Instalar o Jarvis
+
+```powershell
+git clone https://github.com/AbraaoNovak/Jarvis-Voice.git
+cd Jarvis-Voice
+uv sync
+```
+
+Resultado esperado: o `uv` baixa o Python 3.12 (se preciso), cria `.venv\` e instala as versões
+exatas do `uv.lock`.
+
+## 3. Diagnóstico
+
+```powershell
+uv run jarvis-doctor
+```
+
+Exemplo de saída esperada no M0 (os itens `[ -- ]` só são instalados no M1):
+
+```
+[ OK ]   python         Python 3.12.
+[ OK ]   platform       Windows 11 (AMD64).
+[ OK ]   git            git version 2.x
+[ OK ]   nvidia_gpu     NVIDIA GeForce RTX 5060 Ti, 16311 MiB, driver ..., compute capability 12.0.
+[ -- ]   stt_cuda       ctranslate2 não instalado (instalado no M1).
+[ -- ]   audio_devices  sounddevice não instalado (instalado no M1).
+[ OK ]   ollama         Ollama x.y.z com N modelo(s).
+```
+
+Para o relatório completo (útil para compartilhar):
+
+```powershell
+uv run jarvis-doctor --json > diagnostico.json
+```
+
+O relatório inclui nomes de dispositivos e o caminho do Python. Ele não contém senhas nem chaves.
+
+## 4. Iniciar o backend
+
+```powershell
+uv run jarvis
+```
+
+Abra http://127.0.0.1:8765/api/health. O resultado esperado é `{"status":"ok","version":"0.1.0"}`.
+Em modo de desenvolvimento, a documentação da API fica em http://127.0.0.1:8765/api/docs.
+Pare com `Ctrl+C`.
+
+## 5. Configuração (opcional)
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+## 6. Solução de problemas
+
+| Sintoma | Causa provável | Solução |
+|---|---|---|
+| `uv` não reconhecido | PATH não atualizado | Feche e reabra o PowerShell |
+| `Configuração inválida ... expose Jarvis to the network` | `JARVIS_HOST` diferente de `127.0.0.1` | Volte para `127.0.0.1` ou defina `JARVIS_ALLOW_NETWORK_EXPOSURE=true` conscientemente |
+| Porta 8765 em uso | Outro programa na porta | `JARVIS_PORT=8766` no `.env` |
+| `nvidia_gpu` com aviso | Driver ausente ou antigo | Atualize pelo NVIDIA App ou pelo site da NVIDIA |
+| `ollama` com aviso | Ollama fechado | Abra o app Ollama ou rode `ollama serve` |
+| `ollama` sem modelos | Nenhum modelo baixado | `ollama pull <modelo>` (a recomendação vem no M1, com base no diagnóstico) |
+| `Python 3.13 não suportado` | Python do sistema usado | Use sempre `uv run ...`, que usa o 3.12 do projeto |
+| Script bloqueado pela política de execução | Execução de scripts desativada | Os comandos `uv run` não precisam de `.ps1`; não altere a política |
+
+## 7. Desenvolvimento
+
+```powershell
+uv run pytest
+uv run ruff check .
+uv run ruff format .
+uv run mypy
+uv run python scripts/fetch_references.py
+```

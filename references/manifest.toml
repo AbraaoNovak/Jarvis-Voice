@@ -1,0 +1,56 @@
+# Third-party repositories studied as technical references.
+#
+# They are NOT part of Jarvis and are NOT committed here: run
+#   uv run python scripts/fetch_references.py
+# to download each one at the exact commit audited in docs/RESEARCH_REPORT.md.
+# When updating a commit, re-check its LICENSE/NOTICE and update
+# docs/THIRD_PARTY_COMPONENTS.md in the same change.
+
+[[repository]]
+name = "techo5-dot"
+url = "https://github.com/HuskerMinion/techo5-dot"
+commit = "6099fccae68912714c62a938f0f3909123e5eb36"
+license = "MIT"
+purpose = "Echo Dot hardware, Linux port, microphones, installer (brownie = Echo Dot 4)"
+
+[[repository]]
+name = "techo5"
+url = "https://github.com/HuskerMinion/techo5"
+commit = "ff550b527cb323117a341ea8cf724d1ae456c072"
+license = "MIT"
+purpose = "echod daemon, ESPHome API satellite, 'voice without Home Assistant' mode"
+
+[[repository]]
+name = "openWakeWord"
+url = "https://github.com/dscripka/openWakeWord"
+commit = "368c03716d1e92591906a84949bc477f3a834455"
+license = "Apache-2.0 (code); CC BY-NC-SA 4.0 (pre-trained models)"
+purpose = "Local wake word detection"
+
+[[repository]]
+name = "faster-whisper"
+url = "https://github.com/SYSTRAN/faster-whisper"
+commit = "6cb639e70786aea42b9233006ae60eaf07190bdb"
+license = "MIT"
+purpose = "Local speech recognition"
+
+[[repository]]
+name = "piper1-gpl"
+url = "https://github.com/OHF-Voice/piper1-gpl"
+commit = "d38c23a6bfcd8f35341a01f44136883a622402bd"
+license = "GPL-3.0-or-later"
+purpose = "Local TTS (active Piper development; rhasspy/piper is archived)"
+
+[[repository]]
+name = "piper"
+url = "https://github.com/rhasspy/piper"
+commit = "73c04d81d5590ecc46e522de3601ce7fb29fc2be"
+license = "MIT"
+purpose = "Original Piper (archived; kept for history and voice list)"
+
+[[repository]]
+name = "kokoro"
+url = "https://github.com/hexgrad/kokoro"
+commit = "dfb907a02bba8152ca444717ca5d78747ccb4bec"
+license = "Apache-2.0"
+purpose = "Alternative TTS with Brazilian Portuguese voices"

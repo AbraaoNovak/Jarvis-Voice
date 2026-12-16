@@ -1,0 +1,63 @@
+# Componentes de Terceiros
+
+## 1. Repositórios de referência (estudo, não incluídos)
+
+Baixados por `scripts/fetch_references.py` para `references/` (ignorado pelo Git). **Nenhum código
+deles foi copiado para o Jarvis.**
+
+| Nome | URL | Commit auditado | Data | Licença |
+|---|---|---|---|---|
+| techo5-dot | https://github.com/HuskerMinion/techo5-dot | `6099fccae68912714c62a938f0f3909123e5eb36` | 2026-12-15 | MIT (NOTICE: EchoLocal, EchoMuse, echo-dot-assist e outros) |
+| techo5 | https://github.com/HuskerMinion/techo5 | `ff550b527cb323117a341ea8cf724d1ae456c072` | 2026-12-15 | MIT (com NOTICE) |
+| openWakeWord | https://github.com/dscripka/openWakeWord | `368c03716d1e92591906a84949bc477f3a834455` | 2025-12-30 | Apache-2.0; modelos CC BY-NC-SA 4.0 |
+| faster-whisper | https://github.com/SYSTRAN/faster-whisper | `6cb639e70786aea42b9233006ae60eaf07190bdb` | 2026-11-12 | MIT |
+| piper1-gpl | https://github.com/OHF-Voice/piper1-gpl | `d38c23a6bfcd8f35341a01f44136883a622402bd` | 2026-12-15 | GPL-3.0-or-later |
+| piper (arquivado) | https://github.com/rhasspy/piper | `73c04d81d5590ecc46e522de3601ce7fb29fc2be` | 2025-08-26 | MIT |
+| kokoro | https://github.com/hexgrad/kokoro | `dfb907a02bba8152ca444717ca5d78747ccb4bec` | 2025-08-06 | Apache-2.0 |
+
+O Ollama (https://github.com/ollama/ollama, MIT) é usado como **serviço externo** instalado por
+você. Não é clonado como referência.
+
+## 2. Dependências Python em uso (M0)
+
+Versões exatas no `uv.lock`.
+
+| Pacote | Licença | Uso |
+|---|---|---|
+| fastapi | MIT | Framework web |
+| starlette | BSD-3-Clause | Base ASGI do FastAPI (middlewares) |
+| uvicorn | BSD-3-Clause | Servidor ASGI |
+| pydantic, pydantic-settings | MIT | Validação e configuração |
+| httpx | BSD-3-Clause | Cliente HTTP (Ollama) |
+| pytest *(dev)* | MIT | Testes |
+| ruff *(dev)* | MIT | Lint e formatação |
+| mypy *(dev)* | MIT | Checagem de tipos |
+
+## 3. Dependências previstas (entram quando forem usadas e testadas)
+
+| Pacote | Licença | Marco | Observação |
+|---|---|---|---|
+| faster-whisper / ctranslate2 | MIT | M1 | Silero VAD v6 (MIT) embutido |
+| sounddevice | MIT | M1 | Inclui PortAudio (MIT) |
+| numpy | BSD-3-Clause | M1 | |
+| piper-tts | **GPL-3.0** | M1 | Ver TD-05/TD-12; licença de cada voz no MODEL_CARD |
+| kokoro | Apache-2.0 | M1 (avaliação) | Puxa torch (BSD) e transformers (Apache-2.0) |
+| openwakeword | Apache-2.0 | M4 | Modelos CC BY-NC-SA 4.0 (não comercial) |
+| sqlalchemy, alembic | MIT | M2 | |
+| argon2-cffi | MIT | M2 | |
+
+## 4. Modelos (baixados em tempo de execução, nunca versionados)
+
+| Modelo | Licença | Marco |
+|---|---|---|
+| Whisper (OpenAI), convertido pela SYSTRAN | MIT | M1 |
+| Vozes Piper pt_BR (faber, cadu, jeff, edresson) | Por voz, ver MODEL_CARD | M1 |
+| LLMs do Ollama | Por modelo (Llama, Qwen, Gemma…) | M1, registrar ao escolher |
+| openWakeWord "hey jarvis" | CC BY-NC-SA 4.0 | M4 |
+
+## 5. Regras para reaproveitar código
+
+1. Ler LICENSE e NOTICE; confirmar compatibilidade com a licença do Jarvis (TD-12).
+2. Manter o aviso de copyright no arquivo copiado.
+3. Registrar aqui: origem, commit, arquivo, alterações.
+4. Nunca incluir firmware da Amazon, chaves ou binários proprietários.
