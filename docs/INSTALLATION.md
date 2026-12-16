@@ -49,7 +49,9 @@ uv sync
 ```
 
 Resultado esperado: o `uv` baixa o Python 3.12 (se preciso), cria `.venv\` e instala as versões
-exatas do `uv.lock`.
+exatas do `uv.lock`. No Windows isso inclui as bibliotecas CUDA da NVIDIA (cuBLAS e cuDNN, cerca
+de 1 GB), usadas pelo reconhecimento de fala na GPU. Num computador sem GPU NVIDIA, use
+`uv sync --no-group cuda`.
 
 ## 3. Diagnóstico
 
@@ -57,14 +59,14 @@ exatas do `uv.lock`.
 uv run jarvis-doctor
 ```
 
-Exemplo de saída esperada (o item `[ -- ]` é instalado num passo seguinte do M1):
+Exemplo de saída esperada:
 
 ```
 [ OK ]   python         Python 3.12.
 [ OK ]   platform       Windows 11 (AMD64).
 [ OK ]   git            git version 2.x
 [ OK ]   nvidia_gpu     NVIDIA GeForce RTX 5060 Ti, 16311 MiB, driver ..., compute capability 12.0.
-[ -- ]   stt_cuda       ctranslate2 não instalado (instalado no M1).
+[ OK ]   stt_cuda       CUDA disponível para o STT (1 GPU). Teste com 'jarvis-stt-test'.
 [ OK ]   audio_devices  2 entrada(s), 1 saída(s). Teste com 'jarvis-mic-test'.
 [ OK ]   ollama         Ollama x.y.z com N modelo(s).
 ```
@@ -104,6 +106,9 @@ notepad .env
 | `nvidia_gpu` com aviso | Driver ausente ou antigo | Atualize pelo NVIDIA App ou pelo site da NVIDIA |
 | `ollama` com aviso | Ollama fechado | Abra o app Ollama ou rode `ollama serve` |
 | `ollama` sem modelos | Nenhum modelo baixado | `ollama pull <modelo>` (a recomendação vem no M1, com base no diagnóstico) |
+| `stt_cuda`: "faltam cuBLAS/cuDNN" | Bibliotecas CUDA não instaladas | `uv sync` (sem `--no-group cuda`) |
+| `jarvis-stt-test` diz "a GPU falhou; usando CPU" | Driver antigo ou DLL ausente | Atualize o driver NVIDIA e rode `uv sync`; o aviso acima da saída mostra o erro |
+| Download do modelo lento ou travado | Primeira execução baixa de 0,5 a 1,6 GB do Hugging Face | Aguarde; os modelos ficam em `data\models\whisper` |
 | `Python 3.13 não suportado` | Python do sistema usado | Use sempre `uv run ...`, que usa o 3.12 do projeto |
 | Script bloqueado pela política de execução | Execução de scripts desativada | Os comandos `uv run` não precisam de `.ps1`; não altere a política |
 

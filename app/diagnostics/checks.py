@@ -28,6 +28,7 @@ from app.services.audio import (
     list_devices,
     load_backend,
 )
+from app.services.stt.cuda import prepare_cuda_libraries
 
 SUPPORTED_PYTHON = ((3, 11), (3, 12))
 RECOMMENDED_PYTHON = (3, 12)
@@ -175,13 +176,21 @@ def check_nvidia_gpu(runner: CommandRunner = run_command) -> CheckResult:
     return CheckResult("nvidia_gpu", status, summary, {"gpus": gpus})
 
 
-def check_ctranslate2_cuda(loader: ModuleLoader = optional_import) -> CheckResult:
-    """CTranslate2 is faster-whisper's engine; this tests whether it can use CUDA."""
+def check_ctranslate2_cuda(
+    loader: ModuleLoader = optional_import,
+    prepare_libraries: Callable[[], list[str]] = prepare_cuda_libraries,
+    is_windows: bool = sys.platform == "win32",
+) -> CheckResult:
+    """CTranslate2 is faster-whisper's engine; this tests whether it can use CUDA.
+
+    A visible GPU is not enough on Windows: cuBLAS and cuDNN must also be
+    installed (``uv sync --extra cuda``). The definitive test is
+    ``jarvis-stt-test``, which really transcribes on the GPU.
+    """
+    library_dirs = prepare_libraries()
     ctranslate2 = loader("ctranslate2")
     if ctranslate2 is None:
-        return CheckResult(
-            "stt_cuda", Status.SKIPPED, "ctranslate2 não instalado (instalado no M1)."
-        )
+        return CheckResult("stt_cuda", Status.ERROR, "ctranslate2 não instalado; rode 'uv sync'.")
     try:
         device_count = int(ctranslate2.get_cuda_device_count())
         compute_types = (
@@ -194,14 +203,28 @@ def check_ctranslate2_cuda(loader: ModuleLoader = optional_import) -> CheckResul
             "ctranslate2 não conseguiu consultar a CUDA; STT usará a CPU.",
             {"error": type(exc).__name__},
         )
-    details = {"version": getattr(ctranslate2, "__version__", "?"), "devices": device_count}
+    details: dict[str, Any] = {
+        "version": getattr(ctranslate2, "__version__", "?"),
+        "devices": device_count,
+        "cuda_library_dirs": len(library_dirs),
+    }
     if device_count == 0:
         return CheckResult(
             "stt_cuda", Status.WARNING, "CUDA indisponível para o STT; usará a CPU.", details
         )
     details["compute_types"] = compute_types
+    if is_windows and not library_dirs:
+        return CheckResult(
+            "stt_cuda",
+            Status.WARNING,
+            "GPU visível, mas faltam cuBLAS/cuDNN: rode 'uv sync --extra cuda'.",
+            details,
+        )
     return CheckResult(
-        "stt_cuda", Status.OK, f"CUDA disponível para o STT ({device_count} GPU).", details
+        "stt_cuda",
+        Status.OK,
+        f"CUDA disponível para o STT ({device_count} GPU). Teste com 'jarvis-stt-test'.",
+        details,
     )
 
 

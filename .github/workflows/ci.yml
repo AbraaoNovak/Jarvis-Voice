@@ -33,17 +33,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install (locked)
-        run: uv sync --locked
+      - name: Install (locked, without the 1 GB CUDA libraries)
+        run: uv sync --locked --no-group cuda
 
       - name: Lint
-        run: uv run ruff check .
+        run: uv run --no-sync ruff check .
 
       - name: Format
-        run: uv run ruff format --check .
+        run: uv run --no-sync ruff format --check .
 
       - name: Type check
-        run: uv run mypy
+        run: uv run --no-sync mypy
 
       - name: Tests
-        run: uv run pytest
+        run: uv run --no-sync pytest

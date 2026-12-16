@@ -7,16 +7,22 @@ Values come from environment variables prefixed with ``JARVIS_`` or from a local
 from __future__ import annotations
 
 import ipaddress
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AnyHttpUrl, Field, ValidationError, model_validator
+from pydantic import AnyHttpUrl, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["development", "production", "test"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 LogFormat = Literal["console", "json"]
+SttDevice = Literal["auto", "cuda", "cpu"]
+SttComputeType = Literal["auto", "float16", "int8_float16", "int8", "float32"]
+
+# Whisper model: a known size ("large-v3-turbo") or a Hugging Face repo id.
+_MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
 
 
 def is_loopback_host(host: str) -> bool:
@@ -53,6 +59,22 @@ class Settings(BaseSettings):
 
     ollama_base_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:11434")
 
+    # Speech-to-text (faster-whisper). Empty model = default for the device in use.
+    stt_model: str | None = None
+    stt_device: SttDevice = "auto"
+    stt_compute_type: SttComputeType = "auto"
+    stt_language: str = Field(default="pt", pattern=r"^[a-z]{2,3}$")
+    stt_beam_size: int = Field(default=5, ge=1, le=10)
+
+    @field_validator("stt_model", mode="before")
+    @classmethod
+    def _validate_model_name(cls, value: object) -> object:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None  # empty means "choose automatically"
+        if not isinstance(value, str) or not _MODEL_NAME.fullmatch(value) or ".." in value:
+            raise ValueError("invalid model name (letters, digits, '.', '_', '-', '/')")
+        return value
+
     @model_validator(mode="after")
     def _refuse_accidental_network_exposure(self) -> Settings:
         if not is_loopback_host(self.host) and not self.allow_network_exposure:
@@ -61,6 +83,11 @@ class Settings(BaseSettings):
                 "Use 127.0.0.1, or set JARVIS_ALLOW_NETWORK_EXPOSURE=true explicitly."
             )
         return self
+
+    @property
+    def models_dir(self) -> Path:
+        """Downloaded model weights (ignored by Git, like the rest of data/)."""
+        return self.data_dir / "models"
 
     @property
     def api_docs_enabled(self) -> bool:

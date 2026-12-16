@@ -102,7 +102,10 @@ app/
                        capture.py   push-to-talk em memória, saída 16 kHz mono float32
                        playback.py  reprodução interrompível, com volume
                        dsp.py       nível (dBFS), mono, reamostragem (só NumPy)
-  diagnostics/         checagens de ambiente: `jarvis-doctor`, `jarvis-mic-test`
+  services/stt/        base.py            contrato SpeechToText e Transcript
+                       whisper_engine.py  faster-whisper, GPU com fallback para CPU
+                       cuda.py            registra as DLLs cuBLAS e cuDNN no Windows
+  diagnostics/         `jarvis-doctor`, `jarvis-mic-test`, `jarvis-stt-test`
 tests/unit, tests/integration
 scripts/fetch_references.py   baixa as referências nos commits auditados
 references/manifest.toml      lista auditada de repositórios de referência

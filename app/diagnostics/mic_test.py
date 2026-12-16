@@ -77,7 +77,7 @@ def _print_devices(devices: list[AudioDevice]) -> None:
     print("(* = padrão do sistema)")
 
 
-def _record(backend: AudioBackend, device: AudioDevice, seconds: float) -> Recording:
+def record_with_meter(backend: AudioBackend, device: AudioDevice, seconds: float) -> Recording:
     latest: list[AudioLevel] = [AudioLevel(SILENCE_FLOOR_DBFS, SILENCE_FLOOR_DBFS)]
     lock = threading.Lock()
 
@@ -126,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("Dispositivo pedido não encontrado; usando o padrão (veja --list).")
             print(f"{label}: {selection.device.name}")
 
-        recording = _record(backend, selected_input.device, args.seconds)
+        recording = record_with_meter(backend, selected_input.device, args.seconds)
         usable, messages = diagnose(recording)
         print("\n".join(messages))
 

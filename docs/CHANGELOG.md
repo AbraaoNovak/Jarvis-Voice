@@ -15,6 +15,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
   baixo, saturação, privacidade do Windows) e reproduz a gravação.
 - `jarvis-doctor` passa a listar os dispositivos reais com o mesmo serviço.
 - Dependências: `numpy`, `sounddevice`.
+- M1, passo 2 (STT): serviço `app/services/stt` com faster-whisper, detecção de GPU, aquecimento
+  na carga (falta de DLL CUDA aparece na hora) e fallback automático para CPU; modelo padrão
+  `large-v3-turbo` na GPU e `small` na CPU, configuráveis por `JARVIS_STT_*`.
+- `jarvis-stt-test`: grava ou lê um arquivo, transcreve com um ou vários modelos (`--models`) e
+  mostra dispositivo, tempos e fator de tempo real; `--save`/`--file` repetem o mesmo áudio em
+  outra máquina.
+- Grupo de dependências `cuda` (cuBLAS e cuDNN da NVIDIA, só no Windows), instalado por padrão
+  pelo `uv sync`.
+- `jarvis-doctor` avisa quando a GPU é visível mas faltam cuBLAS ou cuDNN.
+
+### Corrigido
+
+- PyAV fixado em `<19`: a versão 19 removeu um parâmetro que o faster-whisper 1.2.1 usa para ler
+  arquivos de áudio. Um teste com o decodificador real protege contra a regressão.
 
 ### Alterado
 

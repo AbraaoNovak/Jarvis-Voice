@@ -98,8 +98,8 @@ def test_check_nvidia_gpu_ignores_garbage() -> None:
 # --- optional modules ---------------------------------------------------------
 
 
-def test_cuda_check_skipped_when_ctranslate2_missing() -> None:
-    assert check_ctranslate2_cuda(lambda _name: None).status is Status.SKIPPED
+def test_cuda_check_errors_when_ctranslate2_missing() -> None:
+    assert check_ctranslate2_cuda(lambda _name: None, list, False).status is Status.ERROR
 
 
 def test_cuda_check_ok() -> None:
@@ -108,7 +108,7 @@ def test_cuda_check_ok() -> None:
         get_cuda_device_count=lambda: 1,
         get_supported_compute_types=lambda _device: {"float16", "int8"},
     )
-    result = check_ctranslate2_cuda(lambda _name: fake)  # type: ignore[arg-type,return-value]
+    result = check_ctranslate2_cuda(lambda _name: fake, list, False)  # type: ignore[arg-type,return-value]
     assert result.status is Status.OK
     assert result.details["compute_types"] == ["float16", "int8"]
 
@@ -118,7 +118,7 @@ def test_cuda_check_handles_driver_errors() -> None:
         raise RuntimeError("CUDA driver version is insufficient")
 
     fake = SimpleNamespace(get_cuda_device_count=broken)
-    result = check_ctranslate2_cuda(lambda _name: fake)  # type: ignore[arg-type,return-value]
+    result = check_ctranslate2_cuda(lambda _name: fake, list, False)  # type: ignore[arg-type,return-value]
     assert result.status is Status.WARNING
 
 
@@ -201,3 +201,26 @@ def test_render_text_counts_errors_and_warnings() -> None:
         ]
     )
     assert "1 erro(s), 1 aviso(s)" in text
+
+
+def test_cuda_check_warns_when_windows_lacks_cuda_libraries() -> None:
+    fake = SimpleNamespace(
+        get_cuda_device_count=lambda: 1,
+        get_supported_compute_types=lambda _device: {"float16"},
+    )
+    result = check_ctranslate2_cuda(lambda _name: fake, list, True)  # type: ignore[arg-type,return-value]
+    assert result.status is Status.WARNING
+    assert "--extra cuda" in result.summary
+
+
+def test_cuda_check_ok_on_windows_with_libraries() -> None:
+    fake = SimpleNamespace(
+        get_cuda_device_count=lambda: 1,
+        get_supported_compute_types=lambda _device: {"float16"},
+    )
+    result = check_ctranslate2_cuda(  # type: ignore[arg-type]
+        lambda _name: fake,  # type: ignore[arg-type,return-value]
+        lambda: ["C:/venv/nvidia/cublas/bin", "C:/venv/nvidia/cudnn/bin"],
+        True,
+    )
+    assert result.status is Status.OK

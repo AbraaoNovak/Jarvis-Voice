@@ -31,6 +31,12 @@ Versões exatas no `uv.lock`.
 | httpx | BSD-3-Clause | Cliente HTTP (Ollama) |
 | numpy | BSD-3-Clause | Processamento de áudio |
 | sounddevice | MIT | Captura e reprodução; o wheel do Windows inclui o PortAudio (MIT) |
+| faster-whisper | MIT | Reconhecimento de fala; inclui o Silero VAD v6 (MIT) |
+| ctranslate2 | MIT | Motor de inferência do faster-whisper |
+| av (PyAV) | BSD-3-Clause | Leitura de arquivos de áudio; os wheels incluem o FFmpeg (LGPL) |
+| onnxruntime | MIT | Executa o VAD |
+| huggingface-hub | Apache-2.0 | Download dos modelos Whisper |
+| nvidia-cublas-cu12, nvidia-cudnn-cu12 *(grupo cuda, Windows)* | **NVIDIA Software License** (proprietária) | Bibliotecas CUDA baixadas pelo `uv` na máquina do usuário; não são redistribuídas pelo Jarvis |
 | pytest *(dev)* | MIT | Testes |
 | ruff *(dev)* | MIT | Lint e formatação |
 | mypy *(dev)* | MIT | Checagem de tipos |
@@ -39,7 +45,6 @@ Versões exatas no `uv.lock`.
 
 | Pacote | Licença | Marco | Observação |
 |---|---|---|---|
-| faster-whisper / ctranslate2 | MIT | M1 | Silero VAD v6 (MIT) embutido |
 | piper-tts | **GPL-3.0** | M1 | Ver TD-05/TD-12; licença de cada voz no MODEL_CARD |
 | kokoro | Apache-2.0 | M1 (avaliação) | Puxa torch (BSD) e transformers (Apache-2.0) |
 | openwakeword | Apache-2.0 | M4 | Modelos CC BY-NC-SA 4.0 (não comercial) |

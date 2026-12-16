@@ -27,7 +27,13 @@ Cada decisão traz as alternativas, o motivo e quando revisitá-la. Status: **Ac
   VAD Silero embutido.
 - **Critério do M1:** medir `large-v3-turbo`, `large-v3` e `medium` num conjunto fixo de frases em
   pt-BR (taxa de erro de palavras e latência) e escolher o modelo padrão. Fica configurável.
-- **Risco:** CUDA em Blackwell (`sm_120`). Ver o [RESEARCH_REPORT §2](RESEARCH_REPORT.md#2-hardware-duas-máquinas).
+- **Verificado (2026-12-16):** o `ctranslate2` 4.9.3 para Windows traz kernels para `sm_86`
+  (RTX 3060 do notebook) e `sm_120` (RTX 5060 Ti do desktop). Ele precisa de `cublas64_12.dll`
+  e do cuDNN 9 completo, que vêm dos pacotes `nvidia-cublas-cu12` e `nvidia-cudnn-cu12` (grupo
+  `cuda`, instalado por padrão). O Jarvis registra as pastas dessas DLLs antes de carregar o modelo.
+- **Padrões:** `large-v3-turbo` em float16 na GPU e `small` em int8 na CPU. Um aquecimento na carga
+  detecta falta de DLL e cai para a CPU com aviso, sem travar o assistente.
+- **Risco:** CUDA em Blackwell (`sm_120`), agora reduzido pelo item acima. Ver o [RESEARCH_REPORT §2](RESEARCH_REPORT.md#2-hardware-duas-máquinas).
 
 ## TD-04 · LLM local: Ollama: Aceita
 

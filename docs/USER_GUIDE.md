@@ -42,6 +42,30 @@ uv run jarvis-mic-test --input "Nome exato do microfone" --output "Nome exato da
 A gravação fica só na memória e não é salva. Dispositivos conectados com o Jarvis aberto só
 aparecem depois de reiniciá-lo.
 
+## Testar o reconhecimento de fala
+
+```powershell
+uv run jarvis-stt-test
+```
+
+Fale uma frase em português. O Jarvis mostra o texto reconhecido, onde rodou (GPU ou CPU) e quanto
+tempo levou. Um "fator de tempo real" abaixo de 1 significa que ele transcreve mais rápido do que
+você fala. Na primeira vez, o modelo é baixado (cerca de 1,6 GB para o `large-v3-turbo`).
+
+Para comparar modelos com a mesma frase:
+
+```powershell
+uv run jarvis-stt-test --models small,medium,large-v3-turbo --save frase.wav
+```
+
+Para repetir exatamente o mesmo áudio em outro computador:
+
+```powershell
+uv run jarvis-stt-test --file frase.wav --models small,medium,large-v3-turbo
+```
+
+A gravação só é salva quando você usa `--save`.
+
 ## Iniciar o Jarvis
 
 ```powershell
