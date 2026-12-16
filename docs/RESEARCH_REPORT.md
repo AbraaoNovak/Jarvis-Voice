@@ -34,9 +34,31 @@ Correções ao prompt mestre encontradas na pesquisa:
 - O diretório `echod/` não existe no `techo5-dot`. O daemon fica em `techo5/echod` e é compilado
   por dispositivo com *build tags*.
 
-## 2. Hardware-alvo (declarado, ainda não verificado)
+## 2. Hardware: duas máquinas
 
-Ryzen 5 5600 (6C/12T), **RTX 5060 Ti 16 GB**, 32 GB de RAM, SSD de 1 TB e Windows 11.
+O desenvolvimento acontece em duas máquinas Windows 11, e o uso definitivo será no desktop:
+
+| | Notebook (desenvolvimento) | Desktop (uso definitivo) |
+|---|---|---|
+| Verificação | ✅ `jarvis-doctor` em 2026-12-16 | ❌ Declarado, ainda não verificado |
+| GPU | RTX 3060 Laptop, **6 GB**, driver 621.40 | **RTX 5060 Ti, 16 GB** |
+| Arquitetura | Ampere, *compute capability* 8.6 | Blackwell, *compute capability* 12.0 |
+| Python / Git | 3.12 / 2.56.1 | ? |
+| Ollama | Não instalado | ? |
+| CPU / RAM | ? | Ryzen 5 5600 / 32 GB |
+
+Consequências:
+
+- **VRAM:** no notebook, STT e LLM dividem 6 GB, o que pede modelos menores (Whisper `small`,
+  `medium` ou `turbo` em int8 e um LLM de 3 a 4B). Os modelos são configurados por máquina no
+  `.env`, que não é versionado.
+- **Paridade:** "funciona no notebook" não prova que funciona no desktop. Todo marco é aceito
+  depois de rodar `jarvis-doctor` e o teste de voz **também no desktop**. Os modelos padrão finais
+  vêm de medições feitas no desktop.
+- **Áudio:** os dispositivos diferem entre as máquinas. A escolha é salva por nome, com fallback
+  para o dispositivo padrão do sistema.
+
+### Risco do desktop (Blackwell)
 
 A RTX 5060 Ti é da geração **Blackwell** (*compute capability* 12.0, `sm_120`). Isso traz o risco
 técnico mais relevante do M1: GPUs Blackwell pedem **CUDA 12.8 ou mais recente**, e cada biblioteca

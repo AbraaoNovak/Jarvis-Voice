@@ -11,7 +11,9 @@ mais que uma arquitetura enorme e inacabada.
 - [x] Backend mínimo: config validada, logging estruturado, middlewares de segurança, `/api/health`
 - [x] `jarvis-doctor`: diagnóstico de GPU, CUDA, áudio e Ollama para rodar no Windows
 - [x] CI (Windows + Ubuntu): lint, tipos e testes
-- [ ] **Você:** rodar `uv run jarvis-doctor --json` no Windows e compartilhar a saída
+- [x] **Você:** rodar `uv run jarvis-doctor --json` no notebook de desenvolvimento
+- [ ] **Você:** rodar o mesmo diagnóstico no desktop (RTX 5060 Ti)
+- [ ] **Você:** instalar o Ollama no notebook e baixar um modelo pequeno
 - [ ] **Você:** escolher a licença (TD-12)
 
 **Aceite:** arquitetura documentada, setup reproduzível e repositório limpo.

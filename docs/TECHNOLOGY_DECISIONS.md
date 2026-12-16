@@ -27,7 +27,7 @@ Cada decisão traz as alternativas, o motivo e quando revisitá-la. Status: **Ac
   VAD Silero embutido.
 - **Critério do M1:** medir `large-v3-turbo`, `large-v3` e `medium` num conjunto fixo de frases em
   pt-BR (taxa de erro de palavras e latência) e escolher o modelo padrão. Fica configurável.
-- **Risco:** CUDA em Blackwell (`sm_120`). Ver o [RESEARCH_REPORT §2](RESEARCH_REPORT.md#2-hardware-alvo-declarado-ainda-não-verificado).
+- **Risco:** CUDA em Blackwell (`sm_120`). Ver o [RESEARCH_REPORT §2](RESEARCH_REPORT.md#2-hardware-duas-máquinas).
 
 ## TD-04 · LLM local: Ollama: Aceita
 
@@ -108,3 +108,14 @@ licença é decisão do proprietário. Opções:
 
 Matriz Windows e Ubuntu, `uv sync --locked`, ruff, mypy (strict) e pytest. As actions são fixadas
 por SHA de commit, e o `GITHUB_TOKEN` só tem permissão de leitura.
+
+## TD-15 · Configuração por máquina, sem modelos fixos: Aceita
+
+- **Contexto:** o desenvolvimento usa um notebook com 6 GB de VRAM, e o uso definitivo será num
+  desktop com 16 GB.
+- **Decisão:** modelos de STT, LLM e TTS e os dispositivos de áudio são configurados por máquina
+  (`.env`, não versionado), com padrões conservadores que funcionam em 6 GB. O sistema usa a GPU
+  quando ela está disponível e cai para a CPU quando não está. A interface (M1) mostra o que está
+  em uso de fato.
+- **Alternativas:** perfis versionados por máquina (expõem nomes de hardware no repositório, sem
+  ganho real); só os padrões do desktop (quebraria o desenvolvimento no notebook).

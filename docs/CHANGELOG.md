@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Alterado
+
+- Documentado o uso de duas máquinas (notebook de desenvolvimento verificado e desktop de uso
+  definitivo) e a decisão TD-15: configuração por máquina, sem modelos fixos no código.
+
 ## [0.1.0] - 2026-12-16 · M0 Pesquisa e Fundação
 
 ### Adicionado
