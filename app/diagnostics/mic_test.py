@@ -29,7 +29,8 @@ from app.services.audio.dsp import SILENCE_FLOOR_DBFS
 
 SILENCE_PEAK_DBFS = -50.0  # below this, the microphone captured nothing useful
 QUIET_PEAK_DBFS = -30.0  # speech this quiet transcribes poorly
-CLIPPING_PEAK_DBFS = -0.1
+# More than 0.1% of samples at full scale is audible distortion; isolated peaks are not.
+CLIPPING_RATIO = 0.001
 METER_WIDTH = 40
 METER_RANGE_DB = 60.0
 
@@ -58,7 +59,7 @@ def diagnose(recording: Recording) -> tuple[bool, list[str]]:
         )
     elif peak < QUIET_PEAK_DBFS:
         messages.append("Som muito baixo: aproxime-se ou aumente o volume do microfone.")
-    elif peak >= CLIPPING_PEAK_DBFS:
+    elif recording.clipped_ratio > CLIPPING_RATIO:
         messages.append("Som saturado (clipping): diminua o volume do microfone.")
     else:
         messages.append("Nível bom para reconhecimento de fala.")

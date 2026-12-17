@@ -16,7 +16,14 @@ import numpy as np
 
 from app.services.audio.backend import AudioBackend, AudioBlock, AudioStream
 from app.services.audio.devices import AudioDevice
-from app.services.audio.dsp import AudioLevel, Samples, measure_level, resample, to_mono
+from app.services.audio.dsp import (
+    AudioLevel,
+    Samples,
+    clipped_ratio,
+    measure_level,
+    resample,
+    to_mono,
+)
 from app.services.audio.errors import AudioStreamError
 
 TARGET_SAMPLE_RATE = 16_000
@@ -35,6 +42,7 @@ class Recording:
     level: AudioLevel
     truncated: bool  # the maximum duration was reached
     dropped_input: bool  # the driver reported lost audio (overflow)
+    clipped_ratio: float = 0.0  # fraction of samples at full scale
 
     @property
     def duration_seconds(self) -> float:
@@ -141,4 +149,5 @@ class Recorder:
             level=measure_level(native),
             truncated=truncated,
             dropped_input=dropped,
+            clipped_ratio=clipped_ratio(native),
         )

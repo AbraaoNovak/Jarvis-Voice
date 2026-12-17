@@ -31,7 +31,9 @@ Sequência proposta (cada passo testado antes do próximo):
 2. **STT:** provider faster-whisper, benchmark de modelos em pt-BR e escolha do modelo padrão.
    Fallback para CPU.
    - [x] Motor com detecção de GPU, fallback para CPU e `jarvis-stt-test` (testados com modelo falso)
-   - [ ] Transcrição real no notebook (GPU RTX 3060)
+   - [x] Transcrição real no notebook (RTX 3060, 5 s de fala, frase exata nos dois modelos):
+     `small` float16 levou 1,30 s (RTF 0,26); `large-v3-turbo` float16 levou 0,56 s (RTF 0,11).
+     O turbo é mais rápido porque tem 4 camadas no decodificador, contra 12 do small.
    - [ ] Benchmark no desktop com o mesmo áudio e escolha do modelo padrão
 3. **LLM:** provider Ollama com streaming e seleção do modelo entre os instalados.
 4. **TTS:** provider Piper (voz pt-BR), síntese por frase e reprodução com interrupção.

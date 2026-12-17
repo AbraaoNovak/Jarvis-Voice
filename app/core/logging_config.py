@@ -78,3 +78,6 @@ def configure_logging(level: LogLevel, log_format: LogFormat) -> None:
 
     # Uvicorn's access log would duplicate our request log and includes query strings.
     logging.getLogger("uvicorn.access").disabled = True
+    # Hugging Face Hub repeats its "unauthenticated requests" notice through logging;
+    # anonymous downloads of public models are expected here.
+    logging.getLogger("huggingface_hub").setLevel(logging.ERROR)

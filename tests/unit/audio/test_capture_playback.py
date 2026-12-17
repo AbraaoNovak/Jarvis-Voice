@@ -161,3 +161,11 @@ def test_invalid_playback_arguments() -> None:
         player.play(sine(440, 16000, 0.1), 16000, speaker, volume=1.5)
     with pytest.raises(ValueError):
         player.play(sine(440, 16000, 0.1), 16000, device(backend, DeviceKind.INPUT))
+
+
+def test_recording_reports_clipping() -> None:
+    clipped = np.clip(sine(440, 48000, 0.5, amplitude=2.0), -1.0, 1.0)
+    backend = FakeBackend(input_blocks=as_blocks(clipped, 2400))
+    recorder = Recorder(backend, device(backend, DeviceKind.INPUT))
+    recorder.start()
+    assert recorder.stop().clipped_ratio > 0.3

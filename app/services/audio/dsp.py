@@ -36,6 +36,17 @@ def measure_level(samples: npt.NDArray[np.floating]) -> AudioLevel:
     return AudioLevel(to_dbfs(rms), to_dbfs(peak))
 
 
+def clipped_ratio(samples: npt.NDArray[np.floating], threshold: float = 0.99) -> float:
+    """Fraction of samples at (or near) full scale: a measure of distortion.
+
+    A single full-scale sample is common with automatic gain and is inaudible;
+    a sustained fraction means the input is really saturating.
+    """
+    if samples.size == 0:
+        return 0.0
+    return float(np.count_nonzero(np.abs(samples) >= threshold) / samples.size)
+
+
 def to_mono(block: npt.NDArray[np.floating]) -> Samples:
     """Average channels of a ``[frames, channels]`` block into ``[frames]``."""
     if block.ndim == 1:

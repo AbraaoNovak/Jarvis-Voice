@@ -5,6 +5,7 @@ import pytest
 
 from app.services.audio.dsp import (
     SILENCE_FLOOR_DBFS,
+    clipped_ratio,
     measure_level,
     resample,
     to_dbfs,
@@ -63,3 +64,11 @@ def test_resample_edge_cases() -> None:
     assert resample(signal, 16000, 16000) is signal
     with pytest.raises(ValueError):
         resample(signal, 0, 16000)
+
+
+def test_clipped_ratio() -> None:
+    assert clipped_ratio(np.zeros(0, dtype=np.float32)) == 0.0
+    signal = np.zeros(1000, dtype=np.float32)
+    signal[0] = 1.0  # one isolated peak
+    assert clipped_ratio(signal) == pytest.approx(0.001)
+    assert clipped_ratio(np.full(10, -1.0, dtype=np.float32)) == 1.0

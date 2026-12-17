@@ -8,13 +8,14 @@ from app.services.audio import AudioLevel, Recording
 from tests.fakes.audio import FakeBackend, as_blocks, sine
 
 
-def recording(peak_dbfs: float, dropped: bool = False) -> Recording:
+def recording(peak_dbfs: float, dropped: bool = False, clipped: float = 0.0) -> Recording:
     return Recording(
         samples=np.zeros(16000, dtype=np.float32),
         sample_rate=16000,
         level=AudioLevel(rms_dbfs=peak_dbfs - 3, peak_dbfs=peak_dbfs),
         truncated=False,
         dropped_input=dropped,
+        clipped_ratio=clipped,
     )
 
 
@@ -24,7 +25,7 @@ def recording(peak_dbfs: float, dropped: bool = False) -> Recording:
         (-100.0, False, "Privacidade"),
         (-40.0, True, "muito baixo"),
         (-12.0, True, "Nível bom"),
-        (0.0, True, "saturado"),
+        (0.0, True, "Nível bom"),  # an isolated full-scale peak is not distortion
     ],
 )
 def test_diagnose(peak: float, usable: bool, hint: str) -> None:
@@ -67,3 +68,8 @@ def test_list_option(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixt
 def test_audio_errors_exit_with_code_2(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mic_test, "load_backend", lambda: FakeBackend(apis=[], raw_devices=[]))
     assert mic_test.main([]) == 2
+
+
+def test_sustained_clipping_is_reported() -> None:
+    _, messages = mic_test.diagnose(recording(0.0, clipped=0.01))
+    assert any("saturado" in message for message in messages)

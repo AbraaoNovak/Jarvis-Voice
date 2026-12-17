@@ -27,6 +27,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ### Corrigido
 
+- O teste de microfone acusava "som saturado" por um único pico em escala cheia, comum com ganho
+  automático. Agora só acusa quando mais de 0,1% das amostras saturam (`Recording.clipped_ratio`).
+- O aviso do Hugging Face sobre downloads anônimos aparecia duas vezes; o duplicado via logging
+  foi silenciado.
+
 - PyAV fixado em `<19`: a versão 19 removeu um parâmetro que o faster-whisper 1.2.1 usa para ler
   arquivos de áudio. Um teste com o decodificador real protege contra a regressão.
 
