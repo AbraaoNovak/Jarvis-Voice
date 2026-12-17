@@ -9,7 +9,8 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Iterator, Sequence
+from contextlib import contextmanager
 from types import TracebackType
 from typing import Any
 
@@ -24,9 +25,28 @@ from app.services.ai.base import (
     ChatStats,
     ModelNotFoundError,
     TextDelta,
+    ThinkingDelta,
 )
+from app.services.ai.reasoning import ReasoningFilter
 
 logger = logging.getLogger(__name__)
+
+_UNAVAILABLE = "Ollama não está respondendo. Abra o aplicativo Ollama ou rode 'ollama serve'."
+_NANOSECONDS = 1e9
+
+
+@contextmanager
+def _network_errors() -> Iterator[None]:
+    """Translate httpx network failures into user-facing ``AiUnavailableError``."""
+    try:
+        yield
+    except httpx.TimeoutException as exc:
+        raise AiUnavailableError(
+            "O Ollama demorou demais para responder. Veja se a memória da GPU está cheia "
+            "(ollama ps) ou tente um modelo menor."
+        ) from exc
+    except httpx.TransportError as exc:
+        raise AiUnavailableError(_UNAVAILABLE) from exc
 
 
 def same_model(requested: str, installed: str) -> bool:
@@ -65,6 +85,9 @@ class OllamaChat:
         self._temperature = temperature
         self._keep_alive = keep_alive
         self._think = think
+        # Models seen writing reasoning before a lone "</think>": their next
+        # answers start in reasoning mode, so the reasoning is never taken as answer.
+        self._reasons_unprompted: set[str] = set()
         self._owns_client = client is None
         # The read timeout is the longest wait between two chunks: loading a model
         # into VRAM before the first token can take a while.
@@ -90,13 +113,10 @@ class OllamaChat:
 
     async def list_models(self) -> list[str]:
         try:
-            response = await self._client.get("/api/tags")
+            with _network_errors():
+                response = await self._client.get("/api/tags")
             response.raise_for_status()
             data = response.json()
-        except httpx.TransportError as exc:
-            raise AiUnavailableError(
-                "Ollama não está respondendo. Abra o aplicativo Ollama ou rode 'ollama serve'."
-            ) from exc
         except (httpx.HTTPStatusError, ValueError) as exc:
             raise AiResponseError(f"Resposta inválida do Ollama: {exc}") from exc
         models = data.get("models", []) if isinstance(data, dict) else []
@@ -109,7 +129,7 @@ class OllamaChat:
         installed = await self.list_models()
         if not installed:
             raise ModelNotFoundError(
-                "Nenhum modelo instalado no Ollama. Baixe um, por exemplo: ollama pull qwen3:4b"
+                "Nenhum modelo instalado no Ollama. Baixe um, por exemplo: ollama pull gemma3:4b"
             )
         if self._configured_model is None:
             chosen = installed[0]
@@ -127,6 +147,25 @@ class OllamaChat:
             chosen = match
         self._resolved_model = chosen
         return chosen
+
+    async def warm_up(self) -> float:
+        """Load the model into (V)RAM. Ollama loads it when ``messages`` is empty."""
+        model = await self.resolve_model()
+        started = time.perf_counter()
+        with _network_errors():
+            response = await self._client.post(
+                "/api/chat",
+                json={"model": model, "messages": [], "keep_alive": self._keep_alive},
+            )
+        if response.status_code == httpx.codes.NOT_FOUND:
+            raise ModelNotFoundError(f"Modelo '{model}' não encontrado.")
+        if response.status_code != httpx.codes.OK:
+            raise AiResponseError(
+                f"O Ollama não conseguiu carregar '{model}': {_error_message(response.content)}"
+            )
+        elapsed = time.perf_counter() - started
+        logger.info("chat model loaded", extra={"model": model, "load_s": round(elapsed, 3)})
+        return elapsed
 
     async def stream_chat(self, messages: Sequence[ChatMessage]) -> AsyncIterator[ChatEvent]:
         if not messages:
@@ -152,7 +191,9 @@ class OllamaChat:
     async def _stream(self, payload: dict[str, Any], model: str) -> AsyncIterator[ChatEvent]:
         started = time.perf_counter()
         first_token: float | None = None
-        try:
+        thought = False
+        reasoning = ReasoningFilter(starts_in_reasoning=model in self._reasons_unprompted)
+        with _network_errors():
             async with self._client.stream("POST", "/api/chat", json=payload) as response:
                 if response.status_code != httpx.codes.OK:
                     message = _error_message(await response.aread())
@@ -175,19 +216,45 @@ class OllamaChat:
                         raise AiResponseError(f"Erro do Ollama: {str(data['error'])[:200]}")
 
                     message_part = data.get("message")
-                    text = message_part.get("content", "") if isinstance(message_part, dict) else ""
-                    if text:
-                        if first_token is None:
+                    if not isinstance(message_part, dict):
+                        message_part = {}
+                    # Reasoning arrives in its own field; without this the console
+                    # would sit silent while a reasoning model thinks.
+                    deltas: list[TextDelta | ThinkingDelta] = []
+                    thinking = message_part.get("thinking")
+                    if thinking:
+                        deltas.append(ThinkingDelta(str(thinking)))
+                    content = message_part.get("content")
+                    if content:
+                        deltas.extend(reasoning.feed(str(content)))
+                    if data.get("done"):
+                        deltas.extend(reasoning.finish())
+
+                    for delta in deltas:
+                        if isinstance(delta, ThinkingDelta):
+                            thought = True
+                        elif first_token is None:
                             first_token = time.perf_counter() - started
-                        yield TextDelta(str(text))
+                        yield delta
 
                     if data.get("done"):
+                        if reasoning.found_unopened_block:
+                            self._reasons_unprompted.add(model)
+                            # Reported to the caller in the stats; info only, to avoid
+                            # a second message on the console.
+                            logger.info(
+                                "model wrote reasoning in its answer", extra={"model": model}
+                            )
                         stats = ChatStats(
                             model=model,
                             first_token_seconds=first_token,
                             total_seconds=time.perf_counter() - started,
                             prompt_tokens=_optional_int(data.get("prompt_eval_count")),
                             completion_tokens=_optional_int(data.get("eval_count")),
+                            load_seconds=_seconds(data.get("load_duration")),
+                            generation_seconds=_seconds(data.get("eval_duration")),
+                            thought=thought,
+                            reasoning_in_answer=reasoning.found_unopened_block,
                         )
                         logger.info(
                             "chat completed",
@@ -196,16 +263,12 @@ class OllamaChat:
                                 "first_token_s": _rounded(stats.first_token_seconds),
                                 "total_s": round(stats.total_seconds, 3),
                                 "completion_tokens": stats.completion_tokens,
+                                "load_s": _rounded(stats.load_seconds),
+                                "thought": thought,
                             },
                         )
-                        yield ChatCompleted(stats)
+                        yield ChatCompleted(stats, reasoning.answer)
                         return
-        except httpx.TimeoutException as exc:
-            raise AiUnavailableError("O Ollama demorou demais para responder.") from exc
-        except httpx.TransportError as exc:
-            raise AiUnavailableError(
-                "Ollama não está respondendo. Abra o aplicativo Ollama ou rode 'ollama serve'."
-            ) from exc
         raise AiResponseError("A resposta do Ollama terminou incompleta.")
 
 
@@ -215,6 +278,12 @@ class _ThinkingUnsupportedError(Exception):
 
 def _optional_int(value: object) -> int | None:
     return value if isinstance(value, int) else None
+
+
+def _seconds(nanoseconds: object) -> float | None:
+    if isinstance(nanoseconds, int) and nanoseconds > 0:
+        return nanoseconds / _NANOSECONDS
+    return None
 
 
 def _rounded(value: float | None) -> float | None:

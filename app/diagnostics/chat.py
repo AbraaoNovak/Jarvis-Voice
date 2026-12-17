@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+from dataclasses import dataclass, field
 
 from app.core.config import Settings, get_settings_or_exit, validate_model_name
 from app.core.logging_config import configure_logging
@@ -18,6 +19,7 @@ from app.services.ai import (
     ChatStats,
     Conversation,
     TextDelta,
+    ThinkingDelta,
     ollama_from_settings,
 )
 
@@ -25,10 +27,19 @@ EXIT_COMMANDS = {"/sair", "/exit", "/quit"}
 CLEAR_COMMAND = "/limpar"
 
 
+REASONING_HINT = (
+    "Aviso: este modelo raciocina antes de responder, mesmo com o raciocínio desligado, e isso "
+    "deixa cada resposta muito mais lenta. Para conversar por voz, use um modelo sem raciocínio "
+    "obrigatório (veja 'Conversar por texto' em docs/USER_GUIDE.md)."
+)
+
+
 def format_stats(stats: ChatStats | None) -> str:
     if stats is None:
         return ""
     parts = []
+    if stats.load_seconds is not None and stats.load_seconds >= 1:
+        parts.append(f"carga do modelo {stats.load_seconds:.1f} s")
     if stats.first_token_seconds is not None:
         parts.append(f"primeira palavra em {stats.first_token_seconds:.2f} s")
     if stats.tokens_per_second is not None:
@@ -37,41 +48,69 @@ def format_stats(stats: ChatStats | None) -> str:
     return "[" + " · ".join(parts) + "]"
 
 
-async def ask(llm: ChatModel, conversation: Conversation, text: str) -> bool:
-    """Stream one answer to the console. Returns False on failure."""
-    print("Jarvis: ", end="", flush=True)
-    parts: list[str] = []
-    stats: ChatStats | None = None
-    try:
-        async for event in llm.stream_chat(conversation.messages_for(text)):
-            if isinstance(event, TextDelta):
-                parts.append(event.text)
-                print(event.text, end="", flush=True)
-            else:
-                stats = event.stats
-    except AiError as exc:
-        print(f"\nErro: {exc}", file=sys.stderr)
-        return False
-    conversation.record(text, "".join(parts).strip())
-    print(f"\n{format_stats(stats)}")
-    return True
+@dataclass
+class ChatSession:
+    """One console conversation: the model, its history and what was already said."""
+
+    llm: ChatModel
+    conversation: Conversation = field(default_factory=Conversation)
+    thinking_expected: bool = False
+    _reasoning_warned: bool = False
+
+    async def ask(self, text: str) -> bool:
+        """Stream one answer to the console. Returns False on failure or no answer.
+
+        Reasoning is not printed (only a marker): it is not part of the answer.
+        """
+        print("Jarvis: ", end="", flush=True)
+        printed_text = False
+        marked_thinking = False
+        stats: ChatStats | None = None
+        answer = ""
+        try:
+            async for event in self.llm.stream_chat(self.conversation.messages_for(text)):
+                if isinstance(event, TextDelta):
+                    printed_text = True
+                    print(event.text, end="", flush=True)
+                elif isinstance(event, ThinkingDelta):
+                    if not marked_thinking and not printed_text:
+                        print("(pensando…) ", end="", flush=True)
+                        marked_thinking = True
+                else:
+                    stats, answer = event.stats, event.answer
+        except AiError as exc:
+            print(f"\nErro: {exc}", file=sys.stderr)
+            return False
+
+        if answer:
+            self.conversation.record(text, answer)
+        else:
+            print("(sem resposta)", end="")
+        print(f"\n{format_stats(stats)}")
+        if stats is not None:
+            if stats.reasoning_in_answer and answer:
+                # Reasoning was printed before it could be recognized: show the real answer.
+                print(f"Resposta, sem o raciocínio: {answer}")
+            if stats.thought and not self.thinking_expected and not self._reasoning_warned:
+                print(REASONING_HINT, file=sys.stderr)
+                self._reasoning_warned = True
+        return bool(answer)
 
 
 async def run(settings: Settings, model: str | None, once: str | None) -> int:
     async with ollama_from_settings(settings, model) as llm:
         try:
             chosen = await llm.resolve_model()
+            print(f"Modelo: {chosen}. Carregando na memória…", end=" ", flush=True)
+            print(f"pronto em {await llm.warm_up():.1f} s.")
         except AiError as exc:
-            print(f"Erro: {exc}", file=sys.stderr)
+            print(f"\nErro: {exc}", file=sys.stderr)
             return 1
-        conversation = Conversation()
+        session = ChatSession(llm, thinking_expected=settings.llm_think)
         if once is not None:
-            print(f"Modelo: {chosen}")
-            return 0 if await ask(llm, conversation, once) else 1
+            return 0 if await session.ask(once) else 1
 
-        print(
-            f"Modelo: {chosen}. Escreva sua mensagem ({CLEAR_COMMAND} esquece a conversa, /sair)."
-        )
+        print(f"Escreva sua mensagem ({CLEAR_COMMAND} esquece a conversa, /sair encerra).")
         while True:
             try:
                 text = (await asyncio.to_thread(input, "\nVocê: ")).strip()
@@ -83,10 +122,10 @@ async def run(settings: Settings, model: str | None, once: str | None) -> int:
             if text.lower() in EXIT_COMMANDS:
                 return 0
             if text.lower() == CLEAR_COMMAND:
-                conversation.clear()
+                session.conversation.clear()
                 print("Conversa esquecida.")
                 continue
-            await ask(llm, conversation, text)
+            await session.ask(text)
 
 
 def model_argument(value: str) -> str:

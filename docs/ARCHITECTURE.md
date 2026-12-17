@@ -60,6 +60,10 @@ IDLE ──(segurar botão)──▶ LISTENING ──(soltar)──▶ TRANSCRIB
   chegam. O raciocínio (`think`) fica desligado para responder rápido; o modelo fica carregado por
   `JARVIS_LLM_KEEP_ALIVE` (10 min) para a próxima pergunta não pagar a carga. O histórico enviado é
   limitado (8 turnos, 12 mil caracteres) para caber no contexto e manter a latência.
+- **Raciocínio nunca é resposta.** O provider entrega o raciocínio como `ThinkingDelta`, separado do
+  `TextDelta`, venha ele no campo `thinking` do Ollama ou escrito no texto entre `<think>` e
+  `</think>`. O evento final (`ChatCompleted`) traz a resposta limpa, que é a única guardada no
+  histórico e, no passo 4, a única falada.
 - **TTS:** o texto é dividido em frases. Cada frase é sintetizada e tocada assim que fica pronta
   (*pipelining*), o que reduz a latência até a primeira fala.
 - **Interrupção:** "parar" cancela as tarefas assíncronas em andamento (LLM e TTS) e esvazia a fila
@@ -112,6 +116,7 @@ app/
                        ollama.py          provider Ollama (/api/chat em NDJSON, escolha do modelo)
                        prompts.py         instruções do assistente em pt-BR, data e hora locais
                        conversation.py    histórico limitado por turnos e caracteres
+                       reasoning.py       separa o raciocínio (<think>) da resposta, em streaming
   diagnostics/         `jarvis-doctor`, `jarvis-mic-test`, `jarvis-stt-test`, `jarvis-chat`
 tests/unit, tests/integration
 scripts/fetch_references.py   baixa as referências nos commits auditados

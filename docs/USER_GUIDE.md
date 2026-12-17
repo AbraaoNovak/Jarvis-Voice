@@ -68,7 +68,7 @@ A gravação só é salva quando você usa `--save`.
 
 ## Conversar por texto
 
-Com o Ollama aberto e pelo menos um modelo baixado (por exemplo, `ollama pull qwen3:4b`):
+Com o Ollama aberto e pelo menos um modelo baixado:
 
 ```powershell
 uv run jarvis-chat
@@ -84,8 +84,26 @@ Para uma pergunta só:
 uv run jarvis-chat --once "Jarvis, quem é você?"
 ```
 
-Sem configuração, o Jarvis usa o primeiro modelo instalado. Para fixar um, use `--model qwen3:4b`
-ou defina `JARVIS_LLM_MODEL=qwen3:4b` no `.env`. A conversa fica só na memória e some ao fechar.
+Sem configuração, o Jarvis usa o primeiro modelo instalado, em ordem alfabética. Para fixar um,
+use `--model <modelo>` ou defina `JARVIS_LLM_MODEL=<modelo>` no `.env`. A conversa fica só na
+memória e some ao fechar.
+
+### Qual modelo usar
+
+Para conversar por voz, use um modelo **sem raciocínio obrigatório**. Modelos que "pensam" antes de
+responder escrevem centenas de palavras de raciocínio a cada pergunta. No notebook de
+desenvolvimento, isso levou 108 s até a primeira palavra.
+
+| Modelo | Situação |
+|---|---|
+| `qwen3:4b` | Na versão atual do Ollama, aponta para a variante que sempre raciocina. **Evite para voz.** |
+| `qwen3:4b-instruct-2507-q4_K_M` | Variante sem raciocínio do Qwen3 4B (Apache-2.0). Candidata para 6 GB de VRAM. |
+| `gemma3:4b` | Alternativa sem raciocínio (termos de uso do Gemma). |
+
+Se o modelo raciocinar, o `jarvis-chat` mostra `(pensando…)` e um aviso. O raciocínio nunca entra
+na conversa nem será falado. Na primeira resposta de um modelo assim, o raciocínio aparece na tela
+antes de ser reconhecido; o Jarvis então mostra a resposta limpa logo abaixo e, a partir da
+segunda, já separa sozinho.
 
 ## Iniciar o Jarvis
 

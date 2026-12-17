@@ -19,6 +19,7 @@ from app.services.ai import (
     ModelNotFoundError,
     OllamaChat,
     TextDelta,
+    ThinkingDelta,
 )
 from app.services.ai.ollama import same_model
 
@@ -208,3 +209,64 @@ def test_context_manager_closes_owned_client() -> None:
         return client.is_closed
 
     assert asyncio.run(run())
+
+
+# --- reasoning and warm-up ------------------------------------------------------
+
+
+def answer_and_thinking(events: list[ChatEvent]) -> tuple[str, str]:
+    answer = "".join(e.text for e in events if isinstance(e, TextDelta))
+    thinking = "".join(e.text for e in events if isinstance(e, ThinkingDelta))
+    return answer, thinking
+
+
+def test_thinking_field_is_kept_out_of_the_answer() -> None:
+    body = ndjson(
+        {"message": {"content": "", "thinking": "Hmm, "}, "done": False},
+        {"message": {"content": "", "thinking": "ok."}, "done": False},
+        {"message": {"content": "Sou o Jarvis."}, "done": False},
+        {
+            "done": True,
+            "eval_count": 30,
+            "eval_duration": 1_500_000_000,
+            "load_duration": 4_000_000_000,
+        },
+    )
+    server = FakeOllama(["qwen3:4b"], lambda _r: httpx.Response(200, content=body))
+    events = collect(make(server))
+    assert answer_and_thinking(events) == ("Sou o Jarvis.", "Hmm, ok.")
+    stats = events[-1].stats  # type: ignore[union-attr]
+    assert stats.thought and not stats.reasoning_in_answer
+    assert stats.tokens_per_second == pytest.approx(20.0)  # server-reported 30 tokens / 1.5 s
+    assert stats.load_seconds == pytest.approx(4.0)
+
+
+def test_reasoning_only_model_is_learned_after_the_first_answer() -> None:
+    body = stream_lines("Okay, the user asks", "...</think>\n\n", "Sou o Jarvis.")
+    llm = make(FakeOllama(["qwen3:4b"], lambda _r: httpx.Response(200, content=body)))
+
+    first = collect(llm)
+    assert isinstance(first[-1], ChatCompleted)
+    assert first[-1].stats.reasoning_in_answer
+    assert first[-1].answer == "Sou o Jarvis."
+
+    second = collect(llm)
+    assert answer_and_thinking(second) == ("Sou o Jarvis.", "Okay, the user asks...")
+    stats = second[-1].stats  # type: ignore[union-attr]
+    assert stats.thought and not stats.reasoning_in_answer
+
+
+def test_warm_up_loads_the_model_with_an_empty_conversation() -> None:
+    def chat(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"done": True, "done_reason": "load"})
+
+    server = FakeOllama(["qwen3:4b"], chat)
+    assert asyncio.run(make(server, keep_alive="30m").warm_up()) >= 0
+    assert server.requests == [{"model": "qwen3:4b", "messages": [], "keep_alive": "30m"}]
+
+
+@pytest.mark.parametrize(("status", "error"), [(404, ModelNotFoundError), (500, AiResponseError)])
+def test_warm_up_errors(status: int, error: type[Exception]) -> None:
+    server = FakeOllama(["qwen3:4b"], lambda _r: httpx.Response(status, json={"error": "x"}))
+    with pytest.raises(error):
+        asyncio.run(make(server).warm_up())

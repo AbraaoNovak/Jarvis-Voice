@@ -37,6 +37,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ### Corrigido
 
+- `jarvis-chat` parecia travado: não avisava durante a carga do modelo e ignorava o raciocínio do
+  modelo, que chegava num campo separado ou, nos modelos que sempre raciocinam, misturado à
+  resposta antes de um `</think>`. Agora o modelo é carregado antes, com o tempo mostrado; o
+  raciocínio aparece só como `(pensando…)`, fica fora do histórico e gera um aviso, uma vez por
+  sessão. A velocidade (tokens/s) passou a usar os tempos medidos pelo próprio Ollama.
+
 - O teste de microfone acusava "som saturado" por um único pico em escala cheia, comum com ganho
   automático. Agora só acusa quando mais de 0,1% das amostras saturam (`Recording.clipped_ratio`).
 - O aviso do Hugging Face sobre downloads anônimos aparecia duas vezes; o duplicado via logging

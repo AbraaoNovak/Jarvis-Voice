@@ -12,6 +12,7 @@ from app.services.ai.base import (
     ChatStats,
     ModelNotFoundError,
     TextDelta,
+    ThinkingDelta,
 )
 from app.services.ai.conversation import Conversation
 from app.services.ai.ollama import OllamaChat
@@ -43,6 +44,7 @@ __all__ = [
     "ModelNotFoundError",
     "OllamaChat",
     "TextDelta",
+    "ThinkingDelta",
     "build_system_prompt",
     "ollama_from_settings",
 ]
