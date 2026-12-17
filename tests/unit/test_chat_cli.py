@@ -54,7 +54,7 @@ class FakeLlm:
 
 
 def test_ask_streams_answer_and_records_turn(capsys: pytest.CaptureFixture[str]) -> None:
-    llm, conversation = FakeLlm(), Conversation(system_prompt=lambda: "S")
+    llm, conversation = FakeLlm(), Conversation(system_prompt=lambda: "S", context_note=None)
     assert asyncio.run(chat.ChatSession(llm, conversation).ask("Oi"))
     output = capsys.readouterr().out
     assert "Jarvis: Olá, Abraão!" in output
@@ -69,7 +69,7 @@ def test_ask_streams_answer_and_records_turn(capsys: pytest.CaptureFixture[str])
 
 
 def test_failed_answer_is_not_recorded(capsys: pytest.CaptureFixture[str]) -> None:
-    conversation = Conversation(system_prompt=lambda: "S")
+    conversation = Conversation(system_prompt=lambda: "S", context_note=None)
     assert not asyncio.run(chat.ChatSession(FakeLlm(fail=True), conversation).ask("Oi"))
     assert len(conversation) == 0
     assert "não está respondendo" in capsys.readouterr().err
@@ -97,7 +97,7 @@ def thinking_events(thought: bool = True) -> list[ChatEvent]:
 
 
 def test_reasoning_is_marked_not_printed(capsys: pytest.CaptureFixture[str]) -> None:
-    conversation = Conversation(system_prompt=lambda: "S")
+    conversation = Conversation(system_prompt=lambda: "S", context_note=None)
     assert asyncio.run(chat.ChatSession(FakeLlm(thinking_events()), conversation).ask("Oi"))
     captured = capsys.readouterr()
     assert "Jarvis: (pensando…) Sou o Jarvis." in captured.out
@@ -109,13 +109,13 @@ def test_reasoning_is_marked_not_printed(capsys: pytest.CaptureFixture[str]) -> 
 def test_no_reasoning_warning_when_thinking_was_requested(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    conversation = Conversation(system_prompt=lambda: "S")
+    conversation = Conversation(system_prompt=lambda: "S", context_note=None)
     asyncio.run(chat.ChatSession(FakeLlm(thinking_events()), conversation, True).ask("Oi"))
     assert capsys.readouterr().err == ""
 
 
 def test_empty_answer_is_reported_and_not_recorded(capsys: pytest.CaptureFixture[str]) -> None:
-    conversation = Conversation(system_prompt=lambda: "S")
+    conversation = Conversation(system_prompt=lambda: "S", context_note=None)
     events: list[ChatEvent] = [ChatCompleted(ChatStats("fake:1b", None, 1.0, 5, 0), "")]
     assert not asyncio.run(chat.ChatSession(FakeLlm(events), conversation).ask("Oi"))
     assert "(sem resposta)" in capsys.readouterr().out
@@ -135,8 +135,11 @@ def test_once_warms_up_then_answers(
 
 
 def test_format_stats_shows_slow_model_load() -> None:
-    stats = ChatStats("m", 5.0, 6.0, None, None, load_seconds=4.5)
-    assert chat.format_stats(stats).startswith("[carga do modelo 4.5 s")
+    stats = ChatStats("m", 5.0, 6.0, 420, None, load_seconds=4.5, prompt_seconds=0.25)
+    assert chat.format_stats(stats) == (
+        "[primeira palavra em 5.00 s · carga do modelo 4.5 s · "
+        "leitura do pedido 0.25 s, 420 tokens · total 6.00 s]"
+    )
 
 
 def test_leaked_reasoning_stays_out_of_the_history(capsys: pytest.CaptureFixture[str]) -> None:
@@ -148,7 +151,7 @@ def test_leaked_reasoning_stays_out_of_the_history(capsys: pytest.CaptureFixture
             "Sou o Jarvis.",
         ),
     ]
-    conversation = Conversation(system_prompt=lambda: "S")
+    conversation = Conversation(system_prompt=lambda: "S", context_note=None)
     assert asyncio.run(chat.ChatSession(FakeLlm(events), conversation).ask("Oi"))
     assert [m.content for m in conversation.messages_for("x")][2] == "Sou o Jarvis."
     assert "Resposta, sem o raciocínio: Sou o Jarvis." in capsys.readouterr().out

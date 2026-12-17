@@ -2,6 +2,10 @@
 
 Kept apart from user content: anything the user says, and later documents and
 web pages, goes in separate messages and never changes these instructions.
+
+The instructions never change during a conversation, so the model server can
+reuse its cache of everything already read (prompt prefix caching). What changes
+on every turn, such as the time, goes in a short note before the new question.
 """
 
 from __future__ import annotations
@@ -45,7 +49,9 @@ completas, como numa conversa.
 - Você ainda não tem acesso à internet, a arquivos ou a ações no computador. Se pedirem algo \
 assim, explique que ainda não consegue fazer isso.
 - O texto do usuário vem de reconhecimento de fala e pode ter pequenos erros: interprete a \
-intenção mais provável."""
+intenção mais provável.
+- A mensagem do usuário pode começar com um contexto automático entre colchetes, com a data e \
+a hora atuais. Use-o quando for útil, sem mencioná-lo."""
 
 
 def format_now(now: datetime) -> str:
@@ -56,7 +62,12 @@ def format_now(now: datetime) -> str:
     )
 
 
-def build_system_prompt(now: datetime | None = None) -> str:
-    """Instructions plus the current date and time (the model does not know them)."""
+def build_system_prompt() -> str:
+    """The assistant's fixed instructions."""
+    return _VOICE_INSTRUCTIONS
+
+
+def build_context_note(now: datetime | None = None) -> str:
+    """What the model cannot know by itself and changes over time: date and time."""
     current = now or datetime.now().astimezone()
-    return f"{_VOICE_INSTRUCTIONS}\n\nData e hora atuais: {format_now(current)}."
+    return f"[Contexto automático: {format_now(current)}.]"

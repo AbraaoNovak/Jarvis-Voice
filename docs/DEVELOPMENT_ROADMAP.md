@@ -40,8 +40,11 @@ Sequência proposta (cada passo testado antes do próximo):
      servidor Ollama simulado)
    - [x] Primeira conversa real no notebook: `qwen3:4b` respondeu certo em pt-BR, mas raciocinou
      por 108 s antes (cerca de 3.500 tokens, a 32 tokens/s). Raciocínio agora separado da resposta.
-   - [ ] Repetir com um modelo sem raciocínio obrigatório e medir a primeira palavra
-   - [ ] Escolha do modelo padrão por máquina (6 GB no notebook, 16 GB no desktop)
+   - [x] Conversa com `qwen3:4b-instruct-2507-q4_K_M` no notebook: memória da conversa, data e hora certas,
+     admite não ter internet; primeira palavra entre 0,4 e 1,6 s, 26 a 37 tokens/s. Um caso de
+     10,5 s sem causa confirmada: a leitura do pedido agora é medida para investigar.
+   - [x] Modelo padrão: `qwen3:4b-instruct-2507-q4_K_M`
+   - [ ] Desktop (16 GB): avaliar um modelo maior com o mesmo teste
 4. **TTS:** provider Piper (voz pt-BR), síntese por frase e reprodução com interrupção.
 5. **Orquestrador:** máquina de estados e eventos via WebSocket.
 6. **Interface React:** painel (status do assistente, microfone, dispositivos, modelo, GPU, conversa,

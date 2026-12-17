@@ -39,6 +39,7 @@ class ChatStats:
     prompt_tokens: int | None
     completion_tokens: int | None  # includes reasoning tokens, when the model reasoned
     load_seconds: float | None = None  # server-reported time loading the model into memory
+    prompt_seconds: float | None = None  # server-reported time reading the prompt
     generation_seconds: float | None = None  # server-reported time generating tokens
     thought: bool = False  # the model reasoned before answering
     # Reasoning reached the caller as answer text before it could be recognized

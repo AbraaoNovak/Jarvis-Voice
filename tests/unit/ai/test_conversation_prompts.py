@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from app.services.ai import Conversation, build_system_prompt
+from app.services.ai import Conversation, build_context_note, build_system_prompt
 from app.services.ai.base import ChatStats
 from app.services.ai.prompts import format_now
 
@@ -14,12 +14,12 @@ def fixed_prompt() -> str:
 
 
 def test_new_conversation_has_system_prompt_and_question() -> None:
-    messages = Conversation(system_prompt=fixed_prompt).messages_for("Oi")
+    messages = Conversation(system_prompt=fixed_prompt, context_note=None).messages_for("Oi")
     assert [(m.role, m.content) for m in messages] == [("system", "INSTRUÇÕES"), ("user", "Oi")]
 
 
 def test_history_is_kept_in_order() -> None:
-    conversation = Conversation(system_prompt=fixed_prompt)
+    conversation = Conversation(system_prompt=fixed_prompt, context_note=None)
     conversation.record("Meu nome é Ana", "Prazer, Ana!")
     conversation.record("Qual meu nome?", "Ana.")
     roles = [m.role for m in conversation.messages_for("E agora?")]
@@ -28,7 +28,7 @@ def test_history_is_kept_in_order() -> None:
 
 
 def test_only_the_most_recent_turns_are_kept() -> None:
-    conversation = Conversation(max_turns=2, system_prompt=fixed_prompt)
+    conversation = Conversation(max_turns=2, system_prompt=fixed_prompt, context_note=None)
     for index in range(5):
         conversation.record(f"pergunta {index}", f"resposta {index}")
     contents = [m.content for m in conversation.messages_for("nova")]
@@ -43,7 +43,7 @@ def test_only_the_most_recent_turns_are_kept() -> None:
 
 
 def test_character_budget_drops_oldest_turns_first() -> None:
-    conversation = Conversation(max_characters=60, system_prompt=fixed_prompt)
+    conversation = Conversation(max_characters=60, system_prompt=fixed_prompt, context_note=None)
     conversation.record("a" * 30, "b" * 10)  # 40 characters: too old to fit
     conversation.record("c" * 10, "d" * 10)  # 20 characters: fits
     contents = [m.content for m in conversation.messages_for("e" * 20)]
@@ -51,7 +51,7 @@ def test_character_budget_drops_oldest_turns_first() -> None:
 
 
 def test_clear() -> None:
-    conversation = Conversation(system_prompt=fixed_prompt)
+    conversation = Conversation(system_prompt=fixed_prompt, context_note=None)
     conversation.record("a", "b")
     conversation.clear()
     assert len(conversation) == 0
@@ -66,11 +66,27 @@ def test_format_now_in_portuguese() -> None:
     assert format_now(datetime(2026, 12, 17, 9, 5)) == "quinta-feira, 17 de dezembro de 2026, 09:05"
 
 
-def test_system_prompt_includes_rules_and_date() -> None:
-    prompt = build_system_prompt(datetime(2026, 3, 1, 20, 0))
+def test_system_prompt_is_fixed_and_has_the_rules() -> None:
+    prompt = build_system_prompt()
     assert "português do Brasil" in prompt
     assert "Nunca invente" in prompt
-    assert "domingo, 1 de março de 2026, 20:00" in prompt
+    assert prompt == build_system_prompt()  # stable: keeps the server's prompt cache valid
+
+
+def test_context_note_has_date_and_time() -> None:
+    note = build_context_note(datetime(2026, 3, 1, 20, 0))
+    assert note == "[Contexto automático: domingo, 1 de março de 2026, 20:00.]"
+
+
+def test_note_goes_only_into_the_new_question() -> None:
+    notes = iter(["[nota 1]", "[nota 2]"])
+    conversation = Conversation(system_prompt=fixed_prompt, context_note=lambda: next(notes))
+    first = conversation.messages_for("Oi")
+    assert first[-1].content == "[nota 1]\nOi"
+    conversation.record("Oi", "Olá!")
+    second = conversation.messages_for("Que horas são?")
+    # Earlier messages are sent exactly as before; only the new question changes.
+    assert [m.content for m in second] == ["INSTRUÇÕES", "Oi", "Olá!", "[nota 2]\nQue horas são?"]
 
 
 def test_tokens_per_second() -> None:

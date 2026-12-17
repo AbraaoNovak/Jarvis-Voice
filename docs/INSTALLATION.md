@@ -106,7 +106,7 @@ notepad .env
 | `nvidia_gpu` com aviso | Driver ausente ou antigo | Atualize pelo NVIDIA App ou pelo site da NVIDIA |
 | `ollama` com aviso | Ollama fechado | Abra o app Ollama ou rode `ollama serve` |
 | `ollama` sem modelos | Nenhum modelo baixado | `ollama pull qwen3:4b-instruct-2507-q4_K_M` (veja "Qual modelo usar" no guia do usuário) |
-| `ollama` com erro "modelo não instalado" | `JARVIS_LLM_MODEL` aponta para um modelo não baixado | Rode o `ollama pull` indicado ou apague a linha do `.env` |
+| `ollama` com erro "modelo não instalado" | O modelo padrão, ou o de `JARVIS_LLM_MODEL`, não foi baixado | Rode o `ollama pull` indicado |
 | `jarvis-chat` mostra `(pensando…)` e demora dezenas de segundos | O modelo sempre raciocina | Use um modelo sem raciocínio obrigatório (veja "Qual modelo usar" no guia do usuário) |
 | `jarvis-chat` diz que o Ollama demorou demais | Primeira carga do modelo ou VRAM cheia | Tente de novo; se repetir, use um modelo menor |
 | `stt_cuda`: "faltam cuBLAS/cuDNN" | Bibliotecas CUDA não instaladas | `uv sync` (sem `--no-group cuda`) |

@@ -64,3 +64,11 @@ def test_cli_reports_invalid_configuration_without_traceback(
         get_settings.cache_clear()
     assert "Configuração inválida" in str(exit_info.value.code)
     assert "expose Jarvis to the network" in str(exit_info.value.code)
+
+
+def test_llm_model_has_a_validated_default_and_empty_means_automatic(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert Settings().llm_model == "qwen3:4b-instruct-2507-q4_K_M"
+    monkeypatch.setenv("JARVIS_LLM_MODEL", "")
+    assert Settings().llm_model is None

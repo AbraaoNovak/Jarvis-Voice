@@ -35,6 +35,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
   tempos (primeira palavra, tokens/s). `--once` faz uma única pergunta.
 - `jarvis-doctor` acusa erro quando o modelo configurado não está instalado e mostra o modelo em uso.
 
+### Alterado (LLM)
+
+- Modelo padrão fixo: `qwen3:4b-instruct-2507-q4_K_M`, validado no notebook. Antes, sem configuração, o Jarvis usava o
+  primeiro modelo em ordem alfabética, que podia ser um modelo que sempre raciocina.
+- Data e hora saíram das instruções do sistema e vão numa nota junto da pergunta nova. As
+  instruções e a conversa anterior chegam idênticas a cada turno, e o Ollama reaproveita o que já
+  leu em vez de reler tudo quando o minuto muda.
+- `jarvis-chat` mostra quanto tempo o modelo levou para ler o pedido.
+
 ### Corrigido
 
 - `jarvis-chat` parecia travado: não avisava durante a carga do modelo e ignorava o raciocínio do

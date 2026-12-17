@@ -125,3 +125,18 @@ por SHA de commit, e o `GITHUB_TOKEN` só tem permissão de leitura.
   em uso de fato.
 - **Alternativas:** perfis versionados por máquina (expõem nomes de hardware no repositório, sem
   ganho real); só os padrões do desktop (quebraria o desenvolvimento no notebook).
+
+## TD-16 · LLM padrão sem raciocínio e prompt estável: Aceita
+
+- **Contexto:** a primeira conversa real usou `qwen3:4b`, que no Ollama atual aponta para a
+  variante que sempre raciocina. Foram 108 s de raciocínio em inglês antes da resposta, e o pedido
+  para não raciocinar (`think: false`) foi ignorado.
+- **Decisão:** o padrão é `qwen3:4b-instruct-2507-q4_K_M` (Apache-2.0), que responde direto e cabe
+  junto com o STT em 6 GB. O raciocínio de qualquer modelo é separado da resposta, nunca entra no
+  histórico e nunca é falado. As instruções do sistema não mudam durante a conversa; data e hora
+  vão numa nota junto da pergunta nova, para o Ollama reaproveitar o cache do que já leu.
+- **Alternativas:** escolher o primeiro modelo instalado (imprevisível: pegou o modelo que
+  raciocina); `gemma3:4b` (bom em português, mas com termos de uso próprios, mais restritivos que a
+  Apache-2.0); data e hora numa mensagem de sistema no meio da conversa (nem todo modelo aceita
+  isso; o Gemma, por exemplo, pode descartá-la).
+- **Revisar:** no desktop (16 GB), com um modelo maior, pelo mesmo teste de conversa.

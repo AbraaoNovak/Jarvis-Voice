@@ -38,10 +38,14 @@ def format_stats(stats: ChatStats | None) -> str:
     if stats is None:
         return ""
     parts = []
-    if stats.load_seconds is not None and stats.load_seconds >= 1:
-        parts.append(f"carga do modelo {stats.load_seconds:.1f} s")
     if stats.first_token_seconds is not None:
         parts.append(f"primeira palavra em {stats.first_token_seconds:.2f} s")
+    # Where the wait before the first word went, as measured by the server.
+    if stats.load_seconds is not None and stats.load_seconds >= 0.1:
+        parts.append(f"carga do modelo {stats.load_seconds:.1f} s")
+    if stats.prompt_seconds is not None:
+        tokens = f", {stats.prompt_tokens} tokens" if stats.prompt_tokens else ""
+        parts.append(f"leitura do pedido {stats.prompt_seconds:.2f} s{tokens}")
     if stats.tokens_per_second is not None:
         parts.append(f"{stats.tokens_per_second:.1f} tokens/s")
     parts.append(f"total {stats.total_seconds:.2f} s")
@@ -140,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--model",
         type=model_argument,
-        help="modelo do Ollama (padrão: JARVIS_LLM_MODEL ou o primeiro)",
+        help="modelo do Ollama (padrão: JARVIS_LLM_MODEL)",
     )
     parser.add_argument("--once", metavar="PERGUNTA", help="faz uma pergunta e sai")
     args = parser.parse_args(argv)

@@ -73,8 +73,9 @@ class Settings(BaseSettings):
     stt_language: str = Field(default="pt", pattern=r"^[a-z]{2,3}$")
     stt_beam_size: int = Field(default=5, ge=1, le=10)
 
-    # Language model (Ollama). Empty model = first installed model.
-    llm_model: str | None = None
+    # Language model (Ollama). Validated on the development laptop (6 GB VRAM, next to
+    # the STT): answers without reasoning first. Empty = first installed model.
+    llm_model: str | None = "qwen3:4b-instruct-2507-q4_K_M"
     llm_temperature: float = Field(default=0.6, ge=0.0, le=2.0)
     # How long Ollama keeps the model in (V)RAM after a request ("10m", "1h", "-1" = forever).
     llm_keep_alive: str = Field(default="10m", pattern=r"^(-1|\d{1,4}[smh])$")

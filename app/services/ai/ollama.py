@@ -252,6 +252,7 @@ class OllamaChat:
                             prompt_tokens=_optional_int(data.get("prompt_eval_count")),
                             completion_tokens=_optional_int(data.get("eval_count")),
                             load_seconds=_seconds(data.get("load_duration")),
+                            prompt_seconds=_seconds(data.get("prompt_eval_duration")),
                             generation_seconds=_seconds(data.get("eval_duration")),
                             thought=thought,
                             reasoning_in_answer=reasoning.found_unopened_block,
@@ -264,6 +265,8 @@ class OllamaChat:
                                 "total_s": round(stats.total_seconds, 3),
                                 "completion_tokens": stats.completion_tokens,
                                 "load_s": _rounded(stats.load_seconds),
+                                "prompt_s": _rounded(stats.prompt_seconds),
+                                "prompt_tokens": stats.prompt_tokens,
                                 "thought": thought,
                             },
                         )

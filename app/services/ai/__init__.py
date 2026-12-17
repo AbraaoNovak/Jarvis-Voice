@@ -16,7 +16,7 @@ from app.services.ai.base import (
 )
 from app.services.ai.conversation import Conversation
 from app.services.ai.ollama import OllamaChat
-from app.services.ai.prompts import build_system_prompt
+from app.services.ai.prompts import build_context_note, build_system_prompt
 
 
 def ollama_from_settings(settings: Settings, model: str | None = None) -> OllamaChat:
@@ -45,6 +45,7 @@ __all__ = [
     "OllamaChat",
     "TextDelta",
     "ThinkingDelta",
+    "build_context_note",
     "build_system_prompt",
     "ollama_from_settings",
 ]

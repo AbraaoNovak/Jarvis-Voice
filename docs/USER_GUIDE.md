@@ -84,9 +84,12 @@ Para uma pergunta só:
 uv run jarvis-chat --once "Jarvis, quem é você?"
 ```
 
-Sem configuração, o Jarvis usa o primeiro modelo instalado, em ordem alfabética. Para fixar um,
-use `--model <modelo>` ou defina `JARVIS_LLM_MODEL=<modelo>` no `.env`. A conversa fica só na
-memória e some ao fechar.
+O modelo padrão é o `qwen3:4b-instruct-2507-q4_K_M` (veja abaixo). Para usar outro, passe `--model <modelo>` ou
+defina `JARVIS_LLM_MODEL=<modelo>` no `.env`; com `JARVIS_LLM_MODEL=` vazio, o Jarvis usa o
+primeiro modelo instalado em ordem alfabética. A conversa fica só na memória e some ao fechar.
+
+Embaixo de cada resposta aparecem os tempos: primeira palavra, leitura do pedido (quanto o modelo
+levou para ler as instruções e a conversa) e, se houve, a carga do modelo na memória.
 
 ### Qual modelo usar
 
@@ -97,7 +100,7 @@ desenvolvimento, isso levou 108 s até a primeira palavra.
 | Modelo | Situação |
 |---|---|
 | `qwen3:4b` | Na versão atual do Ollama, aponta para a variante que sempre raciocina. **Evite para voz.** |
-| `qwen3:4b-instruct-2507-q4_K_M` | Variante sem raciocínio do Qwen3 4B (Apache-2.0). Candidata para 6 GB de VRAM. |
+| `qwen3:4b-instruct-2507-q4_K_M` | **Padrão.** Variante sem raciocínio do Qwen3 4B (Apache-2.0). No notebook (6 GB): primeira palavra entre 0,4 e 1,6 s, cerca de 26 a 37 tokens/s, memória da conversa e data e hora corretas. |
 | `gemma3:4b` | Alternativa sem raciocínio (termos de uso do Gemma). |
 
 Se o modelo raciocinar, o `jarvis-chat` mostra `(pensando…)` e um aviso. O raciocínio nunca entra
