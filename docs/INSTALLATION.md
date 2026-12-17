@@ -68,7 +68,7 @@ Exemplo de saída esperada:
 [ OK ]   nvidia_gpu     NVIDIA GeForce RTX 5060 Ti, 16311 MiB, driver ..., compute capability 12.0.
 [ OK ]   stt_cuda       CUDA disponível para o STT (1 GPU). Teste com 'jarvis-stt-test'.
 [ OK ]   audio_devices  2 entrada(s), 1 saída(s). Teste com 'jarvis-mic-test'.
-[ OK ]   ollama         Ollama x.y.z com N modelo(s).
+[ OK ]   ollama         Ollama x.y.z, N modelo(s); em uso: qwen3:4b (automático). Teste com 'jarvis-chat'.
 ```
 
 Para o relatório completo (útil para compartilhar):
@@ -105,7 +105,9 @@ notepad .env
 | Porta 8765 em uso | Outro programa na porta | `JARVIS_PORT=8766` no `.env` |
 | `nvidia_gpu` com aviso | Driver ausente ou antigo | Atualize pelo NVIDIA App ou pelo site da NVIDIA |
 | `ollama` com aviso | Ollama fechado | Abra o app Ollama ou rode `ollama serve` |
-| `ollama` sem modelos | Nenhum modelo baixado | `ollama pull <modelo>` (a recomendação vem no M1, com base no diagnóstico) |
+| `ollama` sem modelos | Nenhum modelo baixado | `ollama pull qwen3:4b` (cabe junto com o STT em 6 GB de VRAM) |
+| `ollama` com erro "modelo não instalado" | `JARVIS_LLM_MODEL` aponta para um modelo não baixado | Rode o `ollama pull` indicado ou apague a linha do `.env` |
+| `jarvis-chat` diz que o Ollama demorou demais | Primeira carga do modelo ou VRAM cheia | Tente de novo; se repetir, use um modelo menor |
 | `stt_cuda`: "faltam cuBLAS/cuDNN" | Bibliotecas CUDA não instaladas | `uv sync` (sem `--no-group cuda`) |
 | `jarvis-stt-test` diz "a GPU falhou; usando CPU" | Driver antigo ou DLL ausente | Atualize o driver NVIDIA e rode `uv sync`; o aviso acima da saída mostra o erro |
 | Download do modelo lento ou travado | Primeira execução baixa de 0,5 a 1,6 GB do Hugging Face | Aguarde; os modelos ficam em `data\models\whisper` |

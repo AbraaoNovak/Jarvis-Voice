@@ -36,6 +36,10 @@ Sequência proposta (cada passo testado antes do próximo):
      O turbo é mais rápido porque tem 4 camadas no decodificador, contra 12 do small.
    - [ ] Benchmark no desktop com o mesmo áudio e escolha do modelo padrão
 3. **LLM:** provider Ollama com streaming e seleção do modelo entre os instalados.
+   - [x] Provider Ollama, instruções em pt-BR, histórico limitado e `jarvis-chat` (testados com
+     servidor Ollama simulado)
+   - [ ] Conversa real no notebook (tempo até a primeira palavra, tokens/s, qualidade em pt-BR)
+   - [ ] Escolha do modelo padrão por máquina (6 GB no notebook, 16 GB no desktop)
 4. **TTS:** provider Piper (voz pt-BR), síntese por frase e reprodução com interrupção.
 5. **Orquestrador:** máquina de estados e eventos via WebSocket.
 6. **Interface React:** painel (status do assistente, microfone, dispositivos, modelo, GPU, conversa,

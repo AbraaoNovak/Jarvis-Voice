@@ -56,7 +56,10 @@ IDLE ──(segurar botão)──▶ LISTENING ──(soltar)──▶ TRANSCRIB
   interface, para medir o microfone de verdade.
 - **Áudio fica em memória.** Nenhuma gravação vai para o disco, a menos que você ative a retenção.
 - **STT:** faster-whisper com `language="pt"` e o VAD Silero embutido, para cortar o silêncio.
-- **LLM:** streaming do Ollama. Os tokens aparecem na tela conforme chegam.
+- **LLM:** streaming do Ollama pela API nativa (`/api/chat`). Os tokens aparecem na tela conforme
+  chegam. O raciocínio (`think`) fica desligado para responder rápido; o modelo fica carregado por
+  `JARVIS_LLM_KEEP_ALIVE` (10 min) para a próxima pergunta não pagar a carga. O histórico enviado é
+  limitado (8 turnos, 12 mil caracteres) para caber no contexto e manter a latência.
 - **TTS:** o texto é dividido em frases. Cada frase é sintetizada e tocada assim que fica pronta
   (*pipelining*), o que reduz a latência até a primeira fala.
 - **Interrupção:** "parar" cancela as tarefas assíncronas em andamento (LLM e TTS) e esvazia a fila
@@ -105,7 +108,11 @@ app/
   services/stt/        base.py            contrato SpeechToText e Transcript
                        whisper_engine.py  faster-whisper, GPU com fallback para CPU
                        cuda.py            registra as DLLs cuBLAS e cuDNN no Windows
-  diagnostics/         `jarvis-doctor`, `jarvis-mic-test`, `jarvis-stt-test`
+  services/ai/         base.py            contrato ChatModel, mensagens e eventos de streaming
+                       ollama.py          provider Ollama (/api/chat em NDJSON, escolha do modelo)
+                       prompts.py         instruções do assistente em pt-BR, data e hora locais
+                       conversation.py    histórico limitado por turnos e caracteres
+  diagnostics/         `jarvis-doctor`, `jarvis-mic-test`, `jarvis-stt-test`, `jarvis-chat`
 tests/unit, tests/integration
 scripts/fetch_references.py   baixa as referências nos commits auditados
 references/manifest.toml      lista auditada de repositórios de referência

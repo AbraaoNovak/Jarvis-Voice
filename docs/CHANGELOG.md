@@ -24,6 +24,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Grupo de dependências `cuda` (cuBLAS e cuDNN da NVIDIA, só no Windows), instalado por padrão
   pelo `uv sync`.
 - `jarvis-doctor` avisa quando a GPU é visível mas faltam cuBLAS ou cuDNN.
+- M1, passo 3 (LLM): serviço `app/services/ai` com o contrato `ChatModel` e o provider Ollama
+  (API nativa `/api/chat` com streaming, `think` desligado, `keep_alive` configurável). Escolhe o
+  modelo configurado em `JARVIS_LLM_MODEL` ou, sem configuração, o primeiro instalado. Erros viram
+  mensagens em português (Ollama fechado, modelo ausente com o `ollama pull` certo, resposta
+  incompleta).
+- Instruções do assistente em pt-BR (respostas curtas, sem markdown, sem inventar fatos) com data e
+  hora locais, e histórico limitado por turnos e por tamanho.
+- `jarvis-chat`: conversa por texto no terminal, com a resposta aparecendo enquanto é gerada e
+  tempos (primeira palavra, tokens/s). `--once` faz uma única pergunta.
+- `jarvis-doctor` acusa erro quando o modelo configurado não está instalado e mostra o modelo em uso.
 
 ### Corrigido
 

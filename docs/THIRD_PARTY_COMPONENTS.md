@@ -57,7 +57,7 @@ Versões exatas no `uv.lock`.
 |---|---|---|
 | Whisper (OpenAI), convertido pela SYSTRAN | MIT | M1 |
 | Vozes Piper pt_BR (faber, cadu, jeff, edresson) | Por voz, ver MODEL_CARD | M1 |
-| LLMs do Ollama | Por modelo (Llama, Qwen, Gemma…) | M1, registrar ao escolher |
+| LLMs do Ollama | Por modelo (Qwen3: Apache-2.0; Llama: licença própria da Meta; Gemma: termos do Google). Nenhum peso fica no repositório: o Ollama baixa e guarda | M1, fixar ao escolher o padrão |
 | openWakeWord "hey jarvis" | CC BY-NC-SA 4.0 | M4 |
 
 ## 5. Regras para reaproveitar código

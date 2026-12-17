@@ -21,6 +21,7 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings
+from app.services.ai.ollama import same_model
 from app.services.audio import (
     AudioBackend,
     AudioUnavailableError,
@@ -268,7 +269,9 @@ def check_audio_devices(loader: Callable[[], AudioBackend] = load_backend) -> Ch
     )
 
 
-def check_ollama(base_url: str, client: httpx.Client | None = None) -> CheckResult:
+def check_ollama(
+    base_url: str, client: httpx.Client | None = None, configured_model: str | None = None
+) -> CheckResult:
     owns_client = client is None
     http = client or httpx.Client(timeout=3.0)
     try:
@@ -278,13 +281,13 @@ def check_ollama(base_url: str, client: httpx.Client | None = None) -> CheckResu
         return CheckResult(
             "ollama",
             Status.WARNING,
-            f"Ollama não respondeu em {base_url}. Instale-o ou inicie-o (necessário no M1).",
+            f"Ollama não respondeu em {base_url}. Abra o aplicativo Ollama ou rode 'ollama serve'.",
         )
     finally:
         if owns_client:
             http.close()
     models = sorted(m.get("name", "?") for m in tags.get("models", []) if isinstance(m, dict))
-    details = {"version": version, "models": models}
+    details = {"version": version, "models": models, "configured_model": configured_model}
     if not models:
         return CheckResult(
             "ollama",
@@ -292,8 +295,20 @@ def check_ollama(base_url: str, client: httpx.Client | None = None) -> CheckResu
             f"Ollama {version} ativo, mas sem modelos. Baixe um com 'ollama pull'.",
             details,
         )
+    if configured_model and not any(same_model(configured_model, m) for m in models):
+        return CheckResult(
+            "ollama",
+            Status.ERROR,
+            f"Modelo configurado '{configured_model}' não instalado: "
+            f"ollama pull {configured_model}",
+            details,
+        )
+    in_use = configured_model or f"{models[0]} (automático)"
     return CheckResult(
-        "ollama", Status.OK, f"Ollama {version} com {len(models)} modelo(s).", details
+        "ollama",
+        Status.OK,
+        f"Ollama {version}, {len(models)} modelo(s); em uso: {in_use}. Teste com 'jarvis-chat'.",
+        details,
     )
 
 
@@ -305,5 +320,7 @@ def run_all_checks(settings: Settings) -> list[CheckResult]:
         check_nvidia_gpu(),
         check_ctranslate2_cuda(),
         check_audio_devices(),
-        check_ollama(str(settings.ollama_base_url).rstrip("/")),
+        check_ollama(
+            str(settings.ollama_base_url).rstrip("/"), configured_model=settings.llm_model
+        ),
     ]

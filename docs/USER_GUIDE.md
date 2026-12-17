@@ -66,6 +66,27 @@ uv run jarvis-stt-test --file frase.wav --models small,medium,large-v3-turbo
 
 A gravação só é salva quando você usa `--save`.
 
+## Conversar por texto
+
+Com o Ollama aberto e pelo menos um modelo baixado (por exemplo, `ollama pull qwen3:4b`):
+
+```powershell
+uv run jarvis-chat
+```
+
+Digite a pergunta e tecle Enter. A resposta aparece enquanto é gerada; embaixo, o tempo até a
+primeira palavra e a velocidade (tokens por segundo). Comandos: `/limpar` esquece a conversa e
+`/sair` fecha (Ctrl+C também).
+
+Para uma pergunta só:
+
+```powershell
+uv run jarvis-chat --once "Jarvis, quem é você?"
+```
+
+Sem configuração, o Jarvis usa o primeiro modelo instalado. Para fixar um, use `--model qwen3:4b`
+ou defina `JARVIS_LLM_MODEL=qwen3:4b` no `.env`. A conversa fica só na memória e some ao fechar.
+
 ## Iniciar o Jarvis
 
 ```powershell

@@ -21,8 +21,15 @@ LogFormat = Literal["console", "json"]
 SttDevice = Literal["auto", "cuda", "cpu"]
 SttComputeType = Literal["auto", "float16", "int8_float16", "int8", "float32"]
 
-# Whisper model: a known size ("large-v3-turbo") or a Hugging Face repo id.
-_MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
+# Model names: Whisper sizes ("large-v3-turbo"), Hugging Face repo ids, Ollama tags ("qwen3:4b").
+_MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:-]{0,127}$")
+
+
+def validate_model_name(value: str) -> str:
+    """Return ``value`` if it is a safe model name, otherwise raise ``ValueError``."""
+    if not _MODEL_NAME.fullmatch(value) or ".." in value:
+        raise ValueError("invalid model name (letters, digits, '.', '_', '-', '/', ':')")
+    return value
 
 
 def is_loopback_host(host: str) -> bool:
@@ -66,14 +73,23 @@ class Settings(BaseSettings):
     stt_language: str = Field(default="pt", pattern=r"^[a-z]{2,3}$")
     stt_beam_size: int = Field(default=5, ge=1, le=10)
 
-    @field_validator("stt_model", mode="before")
+    # Language model (Ollama). Empty model = first installed model.
+    llm_model: str | None = None
+    llm_temperature: float = Field(default=0.6, ge=0.0, le=2.0)
+    # How long Ollama keeps the model in (V)RAM after a request ("10m", "1h", "-1" = forever).
+    llm_keep_alive: str = Field(default="10m", pattern=r"^(-1|\d{1,4}[smh])$")
+    # "Thinking" models reason before answering: better answers, seconds of extra delay.
+    llm_think: bool = False
+    llm_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
+
+    @field_validator("stt_model", "llm_model", mode="before")
     @classmethod
     def _validate_model_name(cls, value: object) -> object:
         if value is None or (isinstance(value, str) and not value.strip()):
             return None  # empty means "choose automatically"
-        if not isinstance(value, str) or not _MODEL_NAME.fullmatch(value) or ".." in value:
-            raise ValueError("invalid model name (letters, digits, '.', '_', '-', '/')")
-        return value
+        if not isinstance(value, str):
+            raise ValueError("model name must be text")
+        return validate_model_name(value)
 
     @model_validator(mode="after")
     def _refuse_accidental_network_exposure(self) -> Settings:

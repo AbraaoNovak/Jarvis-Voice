@@ -224,3 +224,29 @@ def test_cuda_check_ok_on_windows_with_libraries() -> None:
         True,
     )
     assert result.status is Status.OK
+
+
+def _ollama_with(models: list[str]) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/version":
+            return httpx.Response(200, json={"version": "0.40.22"})
+        return httpx.Response(200, json={"models": [{"name": m} for m in models]})
+
+    return _ollama_client(handler)
+
+
+def test_ollama_configured_model_missing_is_an_error() -> None:
+    result = check_ollama("http://o.test", _ollama_with(["llama3.2:3b"]), "qwen3:4b")
+    assert result.status is Status.ERROR
+    assert "ollama pull qwen3:4b" in result.summary
+
+
+def test_ollama_configured_model_matches_latest_tag() -> None:
+    result = check_ollama("http://o.test", _ollama_with(["qwen3:latest"]), "qwen3")
+    assert result.status is Status.OK
+    assert "em uso: qwen3" in result.summary
+
+
+def test_ollama_without_configuration_reports_automatic_choice() -> None:
+    result = check_ollama("http://o.test", _ollama_with(["qwen3:4b"]))
+    assert "qwen3:4b (automático)" in result.summary

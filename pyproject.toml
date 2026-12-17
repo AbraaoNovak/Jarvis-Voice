@@ -24,6 +24,7 @@ jarvis = "app.main:run"
 jarvis-doctor = "app.diagnostics.__main__:main"
 jarvis-mic-test = "app.diagnostics.mic_test:main"
 jarvis-stt-test = "app.diagnostics.stt_test:main"
+jarvis-chat = "app.diagnostics.chat:main"
 
 [dependency-groups]
 # NVIDIA libraries ctranslate2 (faster-whisper) loads at runtime on Windows.
