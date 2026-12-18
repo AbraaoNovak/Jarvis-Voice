@@ -33,6 +33,18 @@ recente). Confira:
 nvidia-smi
 ```
 
+**Node.js LTS** (só para compilar a interface; o Jarvis não usa o Node para rodar):
+
+```powershell
+winget install --id OpenJS.NodeJS.LTS -e
+```
+
+Feche e reabra o PowerShell e confira que a versão é 22.22 ou mais nova:
+
+```powershell
+node --version
+```
+
 **Ollama** (necessário a partir do M1): instale pelo site oficial (https://ollama.com) e confira:
 
 ```powershell
@@ -52,6 +64,19 @@ Resultado esperado: o `uv` baixa o Python 3.12 (se preciso), cria `.venv\` e ins
 exatas do `uv.lock`. No Windows isso inclui as bibliotecas CUDA da NVIDIA (cuBLAS e cuDNN, cerca
 de 1 GB), usadas pelo reconhecimento de fala na GPU. Num computador sem GPU NVIDIA, use
 `uv sync --no-group cuda`.
+
+### Compilar a interface
+
+```powershell
+cd frontend
+npm ci
+npm run build
+cd ..
+```
+
+O `npm ci` instala as versões exatas do `package-lock.json` sem rodar scripts de instalação dos
+pacotes (`.npmrc`). O resultado vai para `frontend\dist`, que o `uv run jarvis` serve em
+http://127.0.0.1:8765. Repita o `npm run build` depois de cada `git pull` que mude a interface.
 
 ## 3. Diagnóstico
 
@@ -120,6 +145,9 @@ notepad .env
 | `jarvis-talk` diz "Não captei nenhum som" | Microfone mudo ou bloqueado pela privacidade do Windows | Rode `uv run jarvis-mic-test` e siga o diagnóstico |
 | A interface não conecta e o log mostra "origin not allowed" | A interface roda em outro endereço | Adicione o endereço em `JARVIS_ALLOWED_ORIGINS`, por exemplo `["http://localhost:3000"]` |
 | `Invalid host header` (400) | Acesso por um nome que não é `127.0.0.1` nem `localhost` | Use `http://127.0.0.1:8765`; outros nomes só em `JARVIS_ALLOWED_HOSTS`, conscientemente |
+| http://127.0.0.1:8765 mostra "A interface do Jarvis ainda não foi compilada" | `frontend\dist` não existe | Compile a interface (seção 2) e reinicie o `uv run jarvis` |
+| `npm ci` falha com `EBADENGINE` | Node.js antigo | Instale o Node.js LTS (22.22 ou mais novo) |
+| A interface mostra "Desconectado" o tempo todo | O `uv run jarvis` não está rodando, ou foi aberta em outro endereço | Inicie o Jarvis e use exatamente http://127.0.0.1:8765 |
 | `Python 3.13 não suportado` | Python do sistema usado | Use sempre `uv run ...`, que usa o 3.12 do projeto |
 | Script bloqueado pela política de execução | Execução de scripts desativada | Os comandos `uv run` não precisam de `.ps1`; não altere a política |
 

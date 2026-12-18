@@ -29,8 +29,17 @@ SECURITY_HEADERS: dict[str, str] = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Cross-Origin-Opener-Policy": "same-origin",
-    "Permissions-Policy": "camera=(), geolocation=(), payment=()",
+    # The browser never needs the microphone: Jarvis records on the server side.
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
 }
+
+# For the interface's pages (everything outside /api): only Jarvis's own files, no
+# inline scripts, no other sites. 'self' in connect-src also covers ws:// to this server.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+    "form-action 'none'; frame-ancestors 'none'"
+)
 
 logger = logging.getLogger("app.http")
 
@@ -66,6 +75,8 @@ class RequestContextMiddleware:
                 headers[REQUEST_ID_HEADER] = request_id
                 for name, value in SECURITY_HEADERS.items():
                     headers.setdefault(name, value)
+                if not str(scope.get("path", "")).startswith("/api/"):
+                    headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
             await send(message)
 
         try:

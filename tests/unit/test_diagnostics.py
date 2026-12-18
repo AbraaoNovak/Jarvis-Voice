@@ -9,9 +9,9 @@ from typing import Any
 import httpx
 import pytest
 
+from app.core.commands import CommandResult, run_command
 from app.diagnostics.__main__ import render_text
 from app.diagnostics.checks import (
-    CommandResult,
     Status,
     check_audio_devices,
     check_ctranslate2_cuda,
@@ -20,7 +20,6 @@ from app.diagnostics.checks import (
     check_ollama,
     check_python,
     check_tts_voice,
-    run_command,
 )
 from app.services.audio import AudioUnavailableError
 from app.services.audio.backend import RawDevice

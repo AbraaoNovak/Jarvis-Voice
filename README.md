@@ -7,7 +7,7 @@ externos ou de APIs pagas. Recursos em nuvem serão sempre opcionais.
 > **Status: M1 — Primeira Conversa Local, em andamento.** Já funcionam, cada um testado no
 > computador de desenvolvimento: microfone e alto-falante, reconhecimento de fala na GPU, conversa
 > com a IA local (Ollama) e resposta falada (Piper). O orquestrador liga tudo num ciclo de voz
-> completo (`jarvis-talk` no terminal, WebSocket para a interface). Falta a interface. Veja o
+> completo, no terminal (`jarvis-talk`) e numa interface web local. Veja o
 > [roteiro](docs/DEVELOPMENT_ROADMAP.md).
 
 ## Como vai funcionar (M1)
@@ -23,8 +23,9 @@ um botão de "apertar para falar".
 
 ## Início rápido (Windows 11, PowerShell)
 
-Pré-requisitos: [Git](https://git-scm.com/download/win) e [uv](https://docs.astral.sh/uv/)
-(o uv instala o Python 3.12 sozinho). Detalhes e solução de problemas em
+Pré-requisitos: [Git](https://git-scm.com/download/win), [uv](https://docs.astral.sh/uv/)
+(o uv instala o Python 3.12 sozinho) e, para compilar a interface, o
+[Node.js LTS](https://nodejs.org/). Detalhes e solução de problemas em
 [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 ```powershell
@@ -36,14 +37,16 @@ uv run jarvis-doctor
 
 O `jarvis-doctor` verifica Python, Git, GPU NVIDIA, CUDA, dispositivos de áudio e Ollama.
 
-Para iniciar o backend (escuta apenas em `127.0.0.1:8765`):
+Compile a interface (uma vez, e de novo quando ela mudar) e inicie o Jarvis, que escuta apenas
+em `127.0.0.1:8765`:
 
 ```powershell
+cd frontend; npm ci; npm run build; cd ..
 uv run jarvis
 ```
 
-Em seguida abra <http://127.0.0.1:8765/api/health>. O servidor carrega microfone, reconhecimento
-de fala, voz e modelo em segundo plano e atende a interface pelo WebSocket `/api/ws`.
+Em seguida abra <http://127.0.0.1:8765>. O servidor carrega microfone, reconhecimento de fala,
+voz e modelo em segundo plano; a página mostra quando o Jarvis está pronto.
 
 ### Testar cada parte
 
@@ -77,6 +80,8 @@ uv run pytest            # testes
 uv run ruff check .      # lint
 uv run ruff format .     # formatação
 uv run mypy              # tipos
+cd frontend; npm run check   # interface: tipos, lint e testes
+cd frontend; npm run dev     # interface com recarga automática (com uv run jarvis rodando)
 ```
 
 Repositórios de referência (TECHO5, openWakeWord etc.) não são versionados aqui. Para baixá-los nos

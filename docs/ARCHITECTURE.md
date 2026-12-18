@@ -201,6 +201,13 @@ app/
                        bus.py             entrega eventos a cada cliente, com fila limitada
   diagnostics/         `jarvis-doctor`, `jarvis-mic-test`, `jarvis-stt-test`, `jarvis-chat`,
                        `jarvis-tts-test`, `jarvis-talk`
+  services/system/     gpu.py             uso da GPU (nvidia-smi), com cache de 2 s
+  api/system.py        GET /api/system
+frontend/              interface (React 19 + TypeScript + Vite), compilada para frontend/dist
+  src/api/             protocol.ts (espelho dos eventos; teste de contrato no Python),
+                       connection.ts (token, WebSocket, reconexão)
+  src/state/           jarvis.ts (estado da tela derivado só dos eventos), hooks
+  src/components/      botão de falar, conversa, medidor, sistema, atividade
 tests/unit, tests/integration
 scripts/fetch_references.py   baixa as referências nos commits auditados
 references/manifest.toml      lista auditada de repositórios de referência

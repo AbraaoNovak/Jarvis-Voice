@@ -9,10 +9,8 @@ from __future__ import annotations
 
 import importlib
 import platform
-import shutil
-import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -21,6 +19,7 @@ from typing import Any
 
 import httpx
 
+from app.core.commands import CommandRunner, run_command
 from app.core.config import Settings
 from app.services.ai.ollama import same_model
 from app.services.audio import (
@@ -53,35 +52,7 @@ class CheckResult:
     details: dict[str, Any] = field(default_factory=dict)
 
 
-@dataclass(frozen=True)
-class CommandResult:
-    found: bool
-    succeeded: bool
-    stdout: str = ""
-
-
-CommandRunner = Callable[[Sequence[str]], CommandResult]
 ModuleLoader = Callable[[str], ModuleType | None]
-
-
-def run_command(args: Sequence[str], timeout: float = 10.0) -> CommandResult:
-    """Run a fixed executable with fixed arguments. Never uses a shell."""
-    executable = shutil.which(args[0])
-    if executable is None:
-        return CommandResult(found=False, succeeded=False)
-    try:
-        completed = subprocess.run(  # noqa: S603 - executable resolved, args are constants
-            [executable, *args[1:]],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return CommandResult(found=True, succeeded=False)
-    return CommandResult(
-        found=True, succeeded=completed.returncode == 0, stdout=completed.stdout.strip()
-    )
 
 
 def optional_import(module_name: str) -> ModuleType | None:

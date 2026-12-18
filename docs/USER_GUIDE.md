@@ -172,13 +172,30 @@ for escrito; sem voz, só escreve; com o Ollama fechado, tenta de novo na próxi
 escolher o microfone, use o nome exato mostrado por `uv run jarvis-mic-test --list` em
 `JARVIS_AUDIO_INPUT_DEVICE`.
 
-## Iniciar o Jarvis
+## Iniciar o Jarvis com a interface
+
+Compile a interface uma vez (veja "Compilar a interface" em docs/INSTALLATION.md) e inicie:
 
 ```powershell
 uv run jarvis
 ```
 
-O servidor carrega tudo em segundo plano e atende a interface (passo 6) pelo WebSocket `/api/ws`.
+Abra **http://127.0.0.1:8765** no navegador. Enquanto o microfone, a fala, a voz e o modelo
+carregam, o selo no canto superior direito mostra "Carregando"; depois, "Pronto".
+
+- **Falar:** clique no botão redondo (ou aperte **Espaço**) para começar a ouvir e de novo para
+  parar. Ou **segure** o botão (ou o Espaço) enquanto fala e solte no fim.
+- **Interromper:** apertar o botão enquanto o Jarvis responde corta a resposta e começa a ouvir.
+  **Cancelar** só interrompe.
+- **Escrever:** a caixa "Escreva uma pergunta…" funciona mesmo sem microfone.
+- **Esquecer conversa** apaga o contexto da conversa atual (nada é salvo em disco).
+- **Painel à direita:** o nível real do microfone enquanto o Jarvis ouve, os modelos e
+  dispositivos em uso, a memória da GPU e a atividade recente, com os tempos de cada resposta.
+
+O navegador não usa o seu microfone: quem grava é o Jarvis, no próprio computador. A página não
+carrega nada da internet.
+
+O servidor carrega tudo em segundo plano e atende a interface pelo WebSocket `/api/ws`.
 O Jarvis só aceita conexões do próprio computador (`127.0.0.1`), recusa pedidos endereçados a
 outros nomes e só conversa com a própria interface. Essas travas são intencionais.
 

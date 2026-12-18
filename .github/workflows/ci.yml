@@ -47,3 +47,37 @@ jobs:
 
       - name: Tests
         run: uv run --no-sync pytest
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Node is downloaded from nodejs.org and checked against a pinned SHA-256
+      # (from the release's SHASUMS256.txt) instead of an unpinned setup action.
+      NODE_VERSION: v22.23.5
+      NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js (checksum verified)
+        run: |
+          archive="node-${NODE_VERSION}-linux-x64.tar.xz"
+          curl -fsSLo "$RUNNER_TEMP/$archive" "https://nodejs.org/dist/${NODE_VERSION}/$archive"
+          echo "${NODE_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/node-${NODE_VERSION}-linux-x64/bin" >> "$GITHUB_PATH"
+
+      - name: Install (locked, no install scripts)
+        run: npm ci
+
+      - name: Types, lint and tests
+        run: npm run check
+
+      - name: Build
+        run: npm run build

@@ -49,6 +49,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Saída de áudio configurável por nome (`JARVIS_AUDIO_OUTPUT_DEVICE`).
 - Dependência: `piper-tts` (GPL-3.0; ver TD-05 e TD-12).
 
+### Adicionado (interface)
+
+- M1, passo 6: interface em `frontend/` (React, TypeScript, Vite), servida pelo backend em
+  http://127.0.0.1:8765. Botão de falar (tocar ou segurar, também com Espaço), pergunta escrita,
+  resposta aparecendo enquanto é gerada, cancelar, esquecer conversa, medidor do microfone real,
+  modelos e dispositivos em uso, memória da GPU e atividade com os tempos de cada resposta.
+- `GET /api/system`: uso da GPU (nvidia-smi), com cache de 2 s.
+- Páginas da interface com Content-Security-Policy estrita; `Permissions-Policy` bloqueia o
+  microfone no navegador (quem grava é o backend).
+- Teste de contrato: o protocolo em TypeScript precisa bater com os eventos do Python.
+- CI: job do frontend (tipos, lint, testes e build).
+
 ### Adicionado (orquestrador)
 
 - M1, passo 5: serviço `app/services/assistant` com a máquina de estados do assistente (ouvir,

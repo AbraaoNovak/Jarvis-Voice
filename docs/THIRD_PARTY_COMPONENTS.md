@@ -44,7 +44,21 @@ Versões exatas no `uv.lock`.
 | ruff *(dev)* | MIT | Lint e formatação |
 | mypy *(dev)* | MIT | Checagem de tipos |
 
-## 3. Dependências previstas (entram quando forem usadas e testadas)
+## 3. Interface (npm)
+
+Versões exatas em `frontend/package-lock.json`. Só o React e o React DOM vão para o navegador; o
+resto é ferramenta de desenvolvimento.
+
+| Pacote | Licença | Uso |
+|---|---|---|
+| react, react-dom | MIT | Interface (incluídos no build) |
+| vite, @vitejs/plugin-react | MIT | Servidor de desenvolvimento e build |
+| typescript | Apache-2.0 | Tipos |
+| vitest, jsdom, @testing-library/* | MIT | Testes |
+| eslint, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, globals | MIT | Lint |
+| @types/react, @types/react-dom | MIT | Tipos |
+
+## 4. Dependências previstas (entram quando forem usadas e testadas)
 
 | Pacote | Licença | Marco | Observação |
 |---|---|---|---|

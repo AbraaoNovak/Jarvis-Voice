@@ -89,6 +89,14 @@ um modelo, o que fica para o M4.
 - **Em desenvolvimento:** o proxy do Vite encaminha `/api` ao backend, na mesma origem, sem
   precisar liberar CORS.
 - **Em produção:** o FastAPI serve o build estático. Uma porta, uma origem.
+- **Implementado no passo 6:** React 19, Vite 8, Vitest 5 e Testing Library. TypeScript fixado
+  em 6.0, porque o typescript-eslint ainda não aceita o 7. Sem biblioteca de componentes, de
+  estado ou de estilos: o estado é um reducer puro alimentado pelos eventos do servidor, e o tema
+  é CSS próprio. Nada é carregado da internet (fontes do sistema), e o build não tem script nem
+  estilo inline, o que permite a CSP `script-src 'self'; style-src 'self'`.
+- **`frontend/dist` não é versionado:** compilar exige o Node.js LTS. Alternativa avaliada:
+  versionar o build, o que dispensaria o Node, mas mistura artefato gerado com código e pede
+  conferência a cada mudança.
 
 ## TD-10 · Persistência: SQLite + SQLAlchemy 2 + Alembic: Proposta (M2)
 

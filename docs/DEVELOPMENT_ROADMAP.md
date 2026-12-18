@@ -78,6 +78,14 @@ Sequência proposta (cada passo testado antes do próximo):
      (falta o fuso no contexto) nem conhece a própria voz (sotaque)
 6. **Interface React:** painel (status do assistente, microfone, dispositivos, modelo, GPU, conversa,
    controle de voz, atividade) com tema escuro próprio.
+   - [x] Interface em `frontend/` (React 19, TypeScript, Vite) servida pelo backend em
+     http://127.0.0.1:8765 com CSP estrita; `GET /api/system` com o uso da GPU
+   - [x] Botão de falar (toque para alternar, segurar para falar, Espaço), pergunta escrita,
+     cancelar, esquecer conversa, medidor do microfone real, painel do sistema e atividade
+   - [x] 37 testes do frontend (estado, conexão, botão, tela) e teste de contrato do protocolo
+     entre Python e TypeScript; percorrida no Chromium contra o servidor real, sem erros no
+     console nem violações de CSP
+   - [ ] Validada no notebook com microfone, voz e GPU reais
 7. **Avaliação do Kokoro** como segundo TTS (teste de audição).
 
 **Aceite:** apertar o botão, falar em português, ver a transcrição e a resposta e **ouvir** a
