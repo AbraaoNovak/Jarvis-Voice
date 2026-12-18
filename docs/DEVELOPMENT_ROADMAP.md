@@ -57,8 +57,8 @@ Sequência proposta (cada passo testado antes do próximo):
    - [x] `jarvis-chat --speak` no notebook: a 1ª tentativa falhou ao tocar a fala (PortAudio usado
      de várias threads). Depois da correção: primeira fala entre 0,40 e 0,80 s depois da pergunta;
      IA a 83–88 tokens/s e primeira palavra entre 0,22 e 0,34 s
-   - [ ] Honestidade sobre o que o Jarvis acessa: ele disse ler arquivos (falso). Instruções
-     corrigidas; falta confirmar no notebook
+   - [x] Honestidade sobre o que o Jarvis acessa: ele disse ler arquivos (falso). Instruções
+     corrigidas e confirmadas no notebook: recusa listar programas abertos e executar funções
 5. **Orquestrador:** máquina de estados e eventos via WebSocket.
    - [x] Máquina de estados (`carregando → pronto → ouvindo → transcrevendo → pensando → falando`),
      comandos serializados, interrupção ao falar por cima (*barge-in*), limite de gravação, e
@@ -69,7 +69,13 @@ Sequência proposta (cada passo testado antes do próximo):
    - [x] `jarvis-talk`: o ciclo completo no terminal
    - [x] Motores reais juntos no ambiente de desenvolvimento: a pergunta falada pelo Piper foi
      transcrita pelo Whisper e respondida e falada pelo orquestrador
-   - [ ] `jarvis-talk` no notebook (microfone, fala e interrupção reais)
+   - [x] `jarvis-talk` no notebook, 6 perguntas por voz transcritas corretamente: primeira
+     palavra entre 0,06 e 0,07 s, 86 a 92 tokens/s, primeira fala entre 0,33 e 0,85 s depois de
+     parar de gravar
+   - [ ] Interrupção (Enter durante a fala) e memória da conversa conferidas no notebook
+   - Limites vistos no teste, para os próximos passos: contas faladas são ambíguas e o modelo
+     pequeno erra contas (calculadora como ferramenta no M5); ele não sabe converter fuso horário
+     (falta o fuso no contexto) nem conhece a própria voz (sotaque)
 6. **Interface React:** painel (status do assistente, microfone, dispositivos, modelo, GPU, conversa,
    controle de voz, atividade) com tema escuro próprio.
 7. **Avaliação do Kokoro** como segundo TTS (teste de audição).
