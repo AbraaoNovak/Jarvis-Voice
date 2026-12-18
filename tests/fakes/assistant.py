@@ -16,10 +16,18 @@ from app.services.assistant import (
     Event,
     EventBus,
     Subscription,
+    VoiceSetup,
 )
 from app.services.audio import AudioLevel, AudioStreamError, Recording
 from app.services.stt import Transcript
-from app.services.tts import SpeechResult
+from app.services.tts import (
+    SpeechResult,
+    TextToSpeech,
+    TtsError,
+    VoiceChoice,
+    VoiceOption,
+    describe_voice,
+)
 
 LevelListener = Callable[[AudioLevel], None]
 
@@ -110,18 +118,84 @@ class FakeLlm:
             self.closed_streams += 1
 
 
+CADU = "pt_BR-cadu-medium"
+FABER = "pt_BR-faber-medium"
+
+
+class FakeVoice:
+    """A loaded voice; only its name matters to the fakes."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def load(self) -> None:
+        return None
+
+    def synthesize(self, text: str, speed: float = 1.0) -> object:
+        raise AssertionError("FakeSpeaker never synthesizes")
+
+
 class FakeSpeaker:
     def __init__(self) -> None:
         self.spoken: list[str] = []
         self.stops = 0
+        self.voice = CADU
+        self.style = (1.0, 0.2)
+        self.voices_used: list[str] = []  # voice of each answer, when it started
 
     def stop(self) -> None:
         self.stops += 1
 
+    def use_voice(self, tts: TextToSpeech) -> None:
+        assert isinstance(tts, FakeVoice)
+        self.voice = tts.name
+
+    def set_style(self, speed: float, pause_seconds: float) -> None:
+        self.style = (speed, pause_seconds)
+
     async def speak_stream(self, pieces: AsyncIterable[str]) -> SpeechResult:
+        self.voices_used.append(self.voice)
         async for piece in pieces:
             self.spoken.append(piece)
         return SpeechResult(1, 0.3, 0.05, 1.0, interrupted=False)
+
+
+class FakeLibrary:
+    """Cadu installed, Faber to download. ``gate`` holds loads until set."""
+
+    def __init__(self, remembered: VoiceChoice | None = None) -> None:
+        self.default = VoiceChoice(CADU, 1.0, 0.2)
+        self._remembered = remembered or self.default
+        self.installed = {CADU}
+        self.broken: set[str] = set()
+        self.gate = threading.Event()
+        self.gate.set()
+        self.loads: list[str] = []
+        self.saved: list[VoiceChoice] = []
+        self.fail_save = False
+
+    def remembered(self) -> VoiceChoice:
+        return self._remembered
+
+    def catalog(self) -> list[VoiceOption]:
+        return [describe_voice(name, name in self.installed, "CC0") for name in (CADU, FABER)]
+
+    def load(self, voice: str) -> TextToSpeech:
+        self.loads.append(voice)
+        assert self.gate.wait(timeout=5)
+        if voice in self.broken:
+            raise TtsError(f"A voz '{voice}' não pôde ser carregada.")
+        self.installed.add(voice)
+        return FakeVoice(voice)  # type: ignore[return-value]
+
+    def save(self, choice: VoiceChoice) -> None:
+        if self.fail_save:
+            raise OSError("disco cheio")
+        self.saved.append(choice)
+
+    def setup(self) -> VoiceSetup:
+        choice = self.remembered()
+        return VoiceSetup(self, choice, tuple(self.catalog()))
 
 
 @dataclass
@@ -132,6 +206,7 @@ class Kit:
     recorder: FakeRecorder | None = field(default_factory=FakeRecorder)
     stt: FakeStt | None = field(default_factory=FakeStt)
     speaker: FakeSpeaker | None = field(default_factory=FakeSpeaker)
+    library: FakeLibrary = field(default_factory=FakeLibrary)
     closed: bool = False
     load_error: Exception | None = None
 
@@ -153,7 +228,7 @@ class Kit:
             input_device="Microfone" if self.recorder else None,
             output_device="Alto-falantes" if self.speaker else None,
             stt_model="small (cpu)",
-            voice="pt_BR-cadu-medium",
+            voices=self.library.setup() if self.speaker else None,
             close=close,
         )
 

@@ -46,9 +46,8 @@ def test_speaks_portuguese_faster_than_real_time(engine: PiperEngine) -> None:
 
 
 def test_speed_changes_duration(tmp_path: Path, engine: PiperEngine) -> None:
-    fast = PiperEngine(PiperConfig(INSTALLED[0], VOICES_DIR, speed=1.5, allow_download=False))
     text = "Esta frase serve para medir a velocidade da fala."
-    assert fast.synthesize(text).seconds < engine.synthesize(text).seconds * 0.85
+    assert engine.synthesize(text, speed=1.5).seconds < engine.synthesize(text).seconds * 0.85
 
 
 def test_license_is_read_from_the_model_card(engine: PiperEngine) -> None:

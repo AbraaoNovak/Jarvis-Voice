@@ -11,10 +11,9 @@ from app.services.ai import OllamaChat
 from app.services.assistant import Components, Factories, local_loader
 from app.services.audio import AudioBackend, AudioLevel, AudioUnavailableError
 from app.services.stt import SpeechToText, SttError
-from app.services.tts import Speaker, TextToSpeech, TtsError
-from tests.fakes.assistant import FakeStt
+from app.services.tts import Speaker, VoiceChoice
+from tests.fakes.assistant import CADU, FABER, FakeLibrary, FakeStt
 from tests.fakes.audio import FakeBackend
-from tests.fakes.tts import FakeTts
 
 
 def ollama(up: bool = True) -> Callable[[Settings], OllamaChat]:
@@ -38,15 +37,11 @@ def working_stt(settings: Settings) -> tuple[SpeechToText, str]:
     return FakeStt(), "small (cpu)"
 
 
-def working_tts(settings: Settings) -> tuple[TextToSpeech, str]:
-    return FakeTts(), "pt_BR-cadu-medium"  # type: ignore[return-value]
-
-
 def factories(**overrides: object) -> Factories:
     values: dict[str, object] = {
         "backend": FakeBackend,
         "stt": working_stt,
-        "tts": working_tts,
+        "voices": lambda settings: FakeLibrary(),
         "llm": ollama(),
     }
     values.update(overrides)
@@ -64,7 +59,9 @@ def test_everything_available(settings: Settings) -> None:
     assert components.model == "fake:1b"
     assert components.input_device == "Microfone (Realtek(R) Audio)"
     assert components.output_device == "Alto-falantes (Realtek(R) Audio)"
-    assert components.stt_model == "small (cpu)" and components.voice == "pt_BR-cadu-medium"
+    assert components.stt_model == "small (cpu)"
+    assert components.voices is not None and components.voices.choice.voice == CADU
+    assert [option.id for option in components.voices.catalog] == [CADU, FABER]
     assert components.warnings == ()
 
 
@@ -89,12 +86,30 @@ def test_recognition_failure_disables_only_voice_input(settings: Settings) -> No
 
 
 def test_voice_failure_disables_only_voice_output(settings: Settings) -> None:
-    def broken(settings: Settings) -> tuple[TextToSpeech, str]:
-        raise TtsError("Voz não encontrada.")
+    library = FakeLibrary()
+    library.broken.add(CADU)
+    components = load(settings, factories(voices=lambda settings: library))
+    assert components.voice_input and components.speaker is None and components.voices is None
+    assert components.warnings == (f"Voz indisponível: A voz '{CADU}' não pôde ser carregada.",)
 
-    components = load(settings, factories(tts=broken))
-    assert components.voice_input and components.speaker is None
-    assert components.warnings == ("Voz indisponível: Voz não encontrada.",)
+
+def test_remembered_voice_and_style_are_used(settings: Settings) -> None:
+    library = FakeLibrary(remembered=VoiceChoice(FABER, 1.2, 0.4))
+    components = load(settings, factories(voices=lambda settings: library))
+    assert library.loads == [FABER] and components.warnings == ()
+    assert components.voices is not None and components.voices.choice == VoiceChoice(
+        FABER, 1.2, 0.4
+    )
+
+
+def test_remembered_voice_that_fails_falls_back_to_the_setting(settings: Settings) -> None:
+    library = FakeLibrary(remembered=VoiceChoice(FABER, 1.2, 0.4))
+    library.broken.add(FABER)
+    components = load(settings, factories(voices=lambda settings: library))
+    assert library.loads == [FABER, CADU] and components.speaker is not None
+    assert components.voices is not None
+    assert components.voices.choice == VoiceChoice(CADU, 1.2, 0.4)  # pace and pause kept
+    assert components.warnings[0].startswith(f"A voz escolhida ({FABER}) não carregou")
 
 
 def test_ollama_down_is_a_warning_not_a_failure(settings: Settings) -> None:

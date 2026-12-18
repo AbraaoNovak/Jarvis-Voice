@@ -13,7 +13,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from app.services.tts import MAX_PAUSE, MAX_SPEED, MIN_PAUSE, MIN_SPEED
+
 MAX_QUESTION_CHARACTERS = 2000
+MAX_VOICE_ID_CHARACTERS = 80
 
 
 class AssistantState(StrEnum):
@@ -56,7 +59,6 @@ class ReadyEvent(_Event):
     input_device: str | None = None
     output_device: str | None = None
     stt_model: str | None = None
-    voice: str | None = None
     warnings: tuple[str, ...] = ()
 
 
@@ -94,6 +96,30 @@ class AnswerEvent(_Event):
     interrupted: bool = False
 
 
+class VoiceInfo(_Event):
+    """One voice the user can choose."""
+
+    id: str
+    name: str
+    accent: str
+    quality: str
+    installed: bool
+    license: str | None
+    download_mb: int | None  # size to download first, when not installed
+
+
+class VoiceSettingsEvent(_Event):
+    """The voice in use, how it speaks and the voices to choose from. Sent when any of
+    it changes; absent when there is no voice output."""
+
+    type: Literal["voice_settings"] = "voice_settings"
+    voice: str
+    pending: str | None = None  # voice being loaded (or downloaded) to replace it
+    speed: float
+    pause_seconds: float
+    voices: tuple[VoiceInfo, ...]
+
+
 class ClearedEvent(_Event):
     type: Literal["cleared"] = "cleared"
 
@@ -111,6 +137,7 @@ Event = (
     | QuestionEvent
     | AnswerDeltaEvent
     | AnswerEvent
+    | VoiceSettingsEvent
     | ClearedEvent
     | ErrorEvent
 )
@@ -148,8 +175,36 @@ class ClearCommand(_Command):
     type: Literal["clear"]
 
 
+class SetVoiceCommand(_Command):
+    """Switch to a voice from the catalog. Takes effect from the next answer."""
+
+    type: Literal["set_voice"]
+    voice: str = Field(min_length=1, max_length=MAX_VOICE_ID_CHARACTERS)
+
+
+class SetSpeechCommand(_Command):
+    """Pace and pause between sentences, from the next answer on."""
+
+    type: Literal["set_speech"]
+    speed: float = Field(ge=MIN_SPEED, le=MAX_SPEED)
+    pause_seconds: float = Field(ge=MIN_PAUSE, le=MAX_PAUSE)
+
+
+class PreviewVoiceCommand(_Command):
+    """Say a short sample with the current voice, pace and pause."""
+
+    type: Literal["preview_voice"]
+
+
 AssistantCommand = (
-    StartListeningCommand | StopListeningCommand | AskCommand | CancelCommand | ClearCommand
+    StartListeningCommand
+    | StopListeningCommand
+    | AskCommand
+    | CancelCommand
+    | ClearCommand
+    | SetVoiceCommand
+    | SetSpeechCommand
+    | PreviewVoiceCommand
 )
 ClientMessage = Annotated[HelloCommand | AssistantCommand, Field(discriminator="type")]
 

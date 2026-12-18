@@ -7,6 +7,7 @@ import { QuestionForm } from "./components/QuestionForm";
 import { StatusBar } from "./components/StatusBar";
 import { SystemPanel } from "./components/SystemPanel";
 import { TalkButton } from "./components/TalkButton";
+import { VoicePanel } from "./components/VoicePanel";
 import { useJarvis, type ConnectionFactory } from "./state/useJarvis";
 import { useGpus } from "./state/useSystem";
 
@@ -86,6 +87,7 @@ export function App({ connect, fetchImpl }: Props) {
 
         <aside className="side" aria-label="Painel">
           <MicMeter level={view.level} device={ready?.input_device ?? null} />
+          <VoicePanel settings={view.voice} enabled={usable} send={send} />
           <SystemPanel ready={ready} gpus={gpus} />
           <ActivityLog items={view.activity} />
         </aside>

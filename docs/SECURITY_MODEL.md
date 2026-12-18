@@ -48,7 +48,7 @@ confirmação explícita sua, fora do canal do LLM.
 | Marco | Controles |
 |---|---|
 | **M0 (feito)** | Bind só em loopback com trava; headers de segurança; ID de requisição sanitizado; docs da API só em desenvolvimento; logs sem query string nem conteúdo; `.gitignore` de dados, segredos, modelos e áudio; CI com privilégio mínimo; script de referências que valida URL, commit e nome (sem path traversal nem injeção de argumentos no git) |
-| M1 | Áudio só em memória; `Host` validado; WebSocket com `Origin` da própria interface, token por inicialização e limites; gravação limitada a 30 s; perguntas e respostas fora dos logs; interface com CSP estrita, sem recursos externos e com o microfone do navegador bloqueado por `Permissions-Policy` (**feito**) |
+| M1 | Áudio só em memória; `Host` validado; WebSocket com `Origin` da própria interface, token por inicialização e limites; gravação limitada a 30 s; perguntas e respostas fora dos logs; interface com CSP estrita, sem recursos externos e com o microfone do navegador bloqueado por `Permissions-Policy`; troca de voz só para nomes do catálogo do servidor (nada de nomes ou caminhos vindos do cliente) e `data/preferences.json` lido como entrada não confiável (**feito**) |
 | M2 | Autenticação local (Argon2id), sessões com expiração e logout, papéis Administrador / Usuário / Somente leitura, proteção CSRF, auditoria |
 | M3 | Validação de upload, separação de dados e instruções, citações verificáveis |
 | M5 | Registro de ferramentas com schema, permissão, nível de risco, timeout e auditoria |

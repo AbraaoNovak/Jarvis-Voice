@@ -23,8 +23,9 @@ from app.services.assistant import (
     StartListeningCommand,
     StateEvent,
     StopListeningCommand,
+    VoiceSettingsEvent,
 )
-from tests.fakes.assistant import ANSWER, Kit
+from tests.fakes.assistant import ANSWER, CADU, FABER, Kit
 
 
 def view() -> tuple[talk.TalkView, io.StringIO, io.StringIO]:
@@ -96,6 +97,23 @@ def test_interrupted_answer_and_errors() -> None:
     shown.show(ErrorEvent(code=ErrorCode.AI, message="Ollama parado."))
     assert "São dez (interrompida)\nOuvindo…" in out.getvalue()
     assert err.getvalue() == "Não entendi.\nErro: Ollama parado.\n"
+
+
+def test_voice_changes_are_shown_once() -> None:
+    shown, out, _err = view()
+    base = VoiceSettingsEvent(voice=CADU, speed=1.0, pause_seconds=0.2, voices=())
+    for event in (
+        base,
+        base.model_copy(update={"speed": 1.2}),  # only the pace: nothing new to say
+        base.model_copy(update={"pending": FABER}),
+        base.model_copy(update={"voice": FABER}),
+    ):
+        shown.show(event)
+    assert out.getvalue().splitlines() == [
+        f"Voz: {CADU}",
+        f"Carregando a voz {FABER}…",
+        f"Voz: {FABER}",
+    ]
 
 
 def test_ready_without_microphone_explains_typing() -> None:

@@ -86,7 +86,23 @@ Sequência proposta (cada passo testado antes do próximo):
      entre Python e TypeScript; percorrida no Chromium contra o servidor real, sem erros no
      console nem violações de CSP
    - [ ] Validada no notebook com microfone, voz e GPU reais
-7. **Avaliação do Kokoro** como segundo TTS (teste de audição).
+7. **Troca de voz com o Jarvis rodando** (pedido do usuário depois de testar a interface).
+   - [x] Catálogo de vozes em português (Brasil e Portugal), baixadas sob demanda do commit
+     fixado; troca em segundo plano que vale na próxima resposta; velocidade e pausa entre
+     frases; frase de exemplo; escolha salva em `data/preferences.json`
+   - [x] Testado com vozes reais (Cadu, Faber e Tugão baixadas e trocadas pela interface no
+     Chromium; a resposta pedida durante o download saiu na voz antiga) e reiniciando o servidor
+   - [ ] Validada no notebook, ouvindo as vozes
+8. **Avaliação do Kokoro** como segundo TTS (teste de audição), entrando no mesmo catálogo.
+
+### Próximos passos pedidos pelo usuário (ordem proposta)
+
+1. **Círculo animado na interface:** segue o volume real da voz do Jarvis enquanto fala, pulsa a
+   cada trecho gerado enquanto pensa e segue o microfone enquanto ouve.
+2. **Chamar pelo nome (wake word)**, puxado do M4: openWakeWord ("hey jarvis" e, depois, "Jarvis"
+   treinado) e detecção do fim da fala com o VAD Silero que já vem no faster-whisper.
+3. **Bandeja do Windows e barra no topo da tela** (estilo "ilha"), como um cliente a mais do
+   mesmo WebSocket. Tecnologia proposta: PySide6 (a decidir com o usuário; alternativa Tauri).
 
 **Aceite:** apertar o botão, falar em português, ver a transcrição e a resposta e **ouvir** a
 resposta, tudo sem nuvem.

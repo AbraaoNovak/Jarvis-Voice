@@ -38,6 +38,7 @@ from app.services.assistant import (
     StateEvent,
     StopListeningCommand,
     Subscription,
+    VoiceSettingsEvent,
     local_loader,
 )
 from app.services.assistant.events import MAX_QUESTION_CHARACTERS
@@ -75,6 +76,7 @@ class TalkView:
         self._streamed = ""  # answer text shown so far
         self._meter_visible = False
         self._last_meter = 0.0
+        self._voice: tuple[str, str | None] | None = None  # (voice, pending) last shown
 
     def show(self, event: Event) -> None:
         if isinstance(event, LevelEvent):
@@ -101,6 +103,8 @@ class TalkView:
             print(f"{prefix}{event.message}", file=self._err, flush=True)
         elif isinstance(event, ClearedEvent):
             self._print("Conversa esquecida.")
+        elif isinstance(event, VoiceSettingsEvent):
+            self._show_voice(event)
 
     def _show_state(self, state: AssistantState) -> None:
         if state is AssistantState.LISTENING:
@@ -112,7 +116,7 @@ class TalkView:
         if ready.voice_input:
             self._print(f"Microfone: {ready.input_device} · Reconhecimento: {ready.stt_model}")
         if ready.voice_output:
-            self._print(f"Saída: {ready.output_device} · Voz: {ready.voice}")
+            self._print(f"Saída: {ready.output_device}")
         self._print(f"Modelo: {ready.model or 'ainda indisponível'}")
         for warning in ready.warnings:
             print(f"Aviso: {warning}", file=self._err, flush=True)
@@ -121,6 +125,16 @@ class TalkView:
         else:
             how = "Sem microfone: escreva a pergunta e aperte Enter."
         self._print(f"\n{how} {CLEAR_COMMAND} esquece a conversa, /sair encerra.")
+
+    def _show_voice(self, settings: VoiceSettingsEvent) -> None:
+        shown = (settings.voice, settings.pending)
+        if shown == self._voice:
+            return  # only pace or pause changed
+        self._voice = shown
+        if settings.pending is not None:
+            self._print(f"Carregando a voz {settings.pending}…")
+        else:
+            self._print(f"Voz: {settings.voice}")
 
     def _show_answer(self, answer: AnswerEvent) -> None:
         if answer.interrupted:

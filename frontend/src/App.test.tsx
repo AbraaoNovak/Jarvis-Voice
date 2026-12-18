@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -15,8 +15,35 @@ const READY: JarvisEvent = {
   input_device: "Headset (Redragon)",
   output_device: "Alto-falantes",
   stt_model: "large-v3-turbo (cuda)",
-  voice: "pt_BR-cadu-medium",
   warnings: [],
+};
+
+const VOICES: JarvisEvent = {
+  type: "voice_settings",
+  voice: "pt_BR-cadu-medium",
+  pending: null,
+  speed: 1,
+  pause_seconds: 0.2,
+  voices: [
+    {
+      id: "pt_BR-cadu-medium",
+      name: "Cadu",
+      accent: "Português do Brasil",
+      quality: "média",
+      installed: true,
+      license: "CC0",
+      download_mb: null,
+    },
+    {
+      id: "pt_PT-tugão-medium",
+      name: "Tugão",
+      accent: "Português de Portugal",
+      quality: "média",
+      installed: false,
+      license: "CC0",
+      download_mb: 63,
+    },
+  ],
 };
 
 function fakeServer() {
@@ -51,7 +78,7 @@ const gpuFetch = (async () =>
 
 async function renderReady(server = fakeServer()) {
   render(<App connect={server.connect} fetchImpl={gpuFetch} />);
-  server.emit({ type: "state", state: "idle" }, READY);
+  server.emit({ type: "state", state: "idle" }, READY, VOICES);
   await screen.findByText("VRAM 4,6 de 6,0 GB · uso 41%");
   return server;
 }
@@ -142,5 +169,41 @@ describe("App", () => {
     server.emit({ type: "question", text: "Oi", source: "text" });
     await userEvent.setup().click(screen.getByRole("button", { name: "Esquecer conversa" }));
     expect(server.sent).toContainEqual({ type: "clear" });
+  });
+  it("switches the voice and shows that it is downloading", async () => {
+    const server = await renderReady();
+    const select = screen.getByLabelText("Voz do Jarvis");
+    expect(within(select).getByRole("option", { name: /Tugão .*baixar ~63 MB/ })).toBeInTheDocument();
+    expect(screen.getByText("Português do Brasil · licença dos dados: CC0")).toBeInTheDocument();
+
+    await userEvent.setup().selectOptions(select, "pt_PT-tugão-medium");
+    expect(server.sent).toEqual([{ type: "set_voice", voice: "pt_PT-tugão-medium" }]);
+
+    if (VOICES.type !== "voice_settings") throw new Error("fixture");
+    server.emit({ ...VOICES, pending: "pt_PT-tugão-medium" });
+    expect(screen.getByText(/Baixando a voz Tugão… a atual continua até lá/)).toBeInTheDocument();
+    expect(select).toHaveValue("pt_PT-tugão-medium");
+  });
+
+  it("sends pace and pause once the slider stops moving", async () => {
+    const server = await renderReady();
+    const speed = screen.getByRole("slider", { name: /Velocidade/ });
+    for (const value of ["1.05", "1.1", "1.15"]) fireEvent.change(speed, { target: { value } });
+    expect(screen.getByText("1,15×")).toBeInTheDocument(); // shown at once
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    expect(server.sent).toEqual([{ type: "set_speech", speed: 1.15, pause_seconds: 0.2 }]);
+  });
+
+  it("plays a voice sample on request", async () => {
+    const server = await renderReady();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Ouvir exemplo" }));
+    expect(server.sent).toEqual([{ type: "preview_voice" }]);
+  });
+
+  it("says when there is no voice", async () => {
+    const server = fakeServer();
+    render(<App connect={server.connect} fetchImpl={gpuFetch} />);
+    server.emit({ type: "state", state: "idle" }, { ...READY, voice_output: false } as JarvisEvent);
+    expect(screen.getByText("Sem voz: as respostas são só escritas.")).toBeInTheDocument();
   });
 });

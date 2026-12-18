@@ -75,11 +75,13 @@ resto é ferramenta de desenvolvimento.
 | Voz Piper `pt_BR-cadu-medium` (**padrão**) | Dados CC0; modelo-base `rdh` CC0 | M1 |
 | Voz Piper `pt_BR-faber-medium` | Dados CC0; modelo-base treinado com o Hi-Fi TTS (leitora 92) | M1 |
 | Voz Piper `pt_BR-jeff-medium` | Dados CC0; modelo-base `rdh` CC0 | M1 |
-| Voz Piper `pt_BR-edresson-low` | Dados CC BY 4.0 (TTS-Portuguese-Corpus); 16 kHz, não testada | — |
+| Voz Piper `pt_BR-edresson-low` | Dados **CC BY 4.0** (TTS-Portuguese-Corpus, de Edresson Casanova): uso com atribuição; 16 kHz | Troca de voz |
+| Voz Piper `pt_PT-tugão-medium` (sotaque de Portugal) | Dados CC0; modelo-base treinado com o Hi-Fi TTS (leitora 92) | Troca de voz |
 
 As vozes vêm de https://huggingface.co/rhasspy/piper-voices (repositório declarado MIT), fixadas no
 commit `890beba2eedb4aa016bdea94cd4f8b0b47dfd359`. As licenças acima foram lidas no `MODEL_CARD` de cada voz nesse commit, em
-2026-12-18. O `jarvis-tts-test` mostra a licença declarada de cada voz que baixa.
+2026-12-18. O `jarvis-tts-test` mostra a licença declarada de cada voz que baixa, e a interface
+mostra a da voz em uso. Nenhuma voz é distribuída com o Jarvis: cada uma é baixada pelo usuário.
 | LLMs do Ollama | Por modelo (Qwen3: Apache-2.0; Llama: licença própria da Meta; Gemma: termos do Google). Nenhum peso fica no repositório: o Ollama baixa e guarda | M1, fixar ao escolher o padrão |
 | openWakeWord "hey jarvis" | CC BY-NC-SA 4.0 | M4 |
 

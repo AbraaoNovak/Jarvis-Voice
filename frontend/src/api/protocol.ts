@@ -33,7 +33,6 @@ export interface ReadyEvent {
   input_device: string | null;
   output_device: string | null;
   stt_model: string | null;
-  voice: string | null;
   warnings: string[];
 }
 
@@ -64,6 +63,25 @@ export interface AnswerEvent {
   interrupted: boolean;
 }
 
+export interface VoiceInfo {
+  id: string;
+  name: string;
+  accent: string;
+  quality: string;
+  installed: boolean;
+  license: string | null;
+  download_mb: number | null;
+}
+
+export interface VoiceSettingsEvent {
+  type: "voice_settings";
+  voice: string;
+  pending: string | null;
+  speed: number;
+  pause_seconds: number;
+  voices: VoiceInfo[];
+}
+
 export interface ClearedEvent {
   type: "cleared";
 }
@@ -81,17 +99,25 @@ export type JarvisEvent =
   | QuestionEvent
   | AnswerDeltaEvent
   | AnswerEvent
+  | VoiceSettingsEvent
   | ClearedEvent
   | ErrorEvent;
 
 export const MAX_QUESTION_CHARACTERS = 2000;
+export const MIN_SPEED = 0.5;
+export const MAX_SPEED = 2.0;
+export const MIN_PAUSE = 0.0;
+export const MAX_PAUSE = 1.0;
 
 export type Command =
   | { type: "start_listening" }
   | { type: "stop_listening" }
   | { type: "ask"; text: string }
   | { type: "cancel" }
-  | { type: "clear" };
+  | { type: "clear" }
+  | { type: "set_voice"; voice: string }
+  | { type: "set_speech"; speed: number; pause_seconds: number }
+  | { type: "preview_voice" };
 
 export interface HelloMessage {
   type: "hello";
@@ -105,6 +131,7 @@ const EVENT_TYPES: ReadonlySet<string> = new Set([
   "question",
   "answer_delta",
   "answer",
+  "voice_settings",
   "cleared",
   "error",
 ]);

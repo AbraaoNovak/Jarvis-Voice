@@ -7,8 +7,8 @@ externos ou de APIs pagas. Recursos em nuvem serão sempre opcionais.
 > **Status: M1 — Primeira Conversa Local, em andamento.** Já funcionam, cada um testado no
 > computador de desenvolvimento: microfone e alto-falante, reconhecimento de fala na GPU, conversa
 > com a IA local (Ollama) e resposta falada (Piper). O orquestrador liga tudo num ciclo de voz
-> completo, no terminal (`jarvis-talk`) e numa interface web local. Veja o
-> [roteiro](docs/DEVELOPMENT_ROADMAP.md).
+> completo, no terminal (`jarvis-talk`) e numa interface web local, com troca de voz, velocidade e
+> pausa na hora. Veja o [roteiro](docs/DEVELOPMENT_ROADMAP.md).
 
 ## Como vai funcionar (M1)
 

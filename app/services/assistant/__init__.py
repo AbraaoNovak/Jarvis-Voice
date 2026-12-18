@@ -2,6 +2,7 @@
 
 from app.services.assistant.bus import EventBus, Subscription
 from app.services.assistant.components import Factories, local_loader
+from app.services.assistant.errors import error_event
 from app.services.assistant.events import (
     CLIENT_MESSAGE,
     AnswerDeltaEvent,
@@ -17,20 +18,24 @@ from app.services.assistant.events import (
     Event,
     HelloCommand,
     LevelEvent,
+    PreviewVoiceCommand,
     QuestionEvent,
     ReadyEvent,
+    SetSpeechCommand,
+    SetVoiceCommand,
     StartListeningCommand,
     StateEvent,
     StopListeningCommand,
+    VoiceInfo,
+    VoiceSettingsEvent,
 )
 from app.services.assistant.orchestrator import (
     Assistant,
     Components,
     Loader,
-    VoiceOutput,
     VoiceRecorder,
-    error_event,
 )
+from app.services.assistant.voice import VoiceLibrary, VoiceOutput, VoiceSetup, VoiceSwitcher
 
 __all__ = [
     "CLIENT_MESSAGE",
@@ -52,14 +57,22 @@ __all__ = [
     "HelloCommand",
     "LevelEvent",
     "Loader",
+    "PreviewVoiceCommand",
     "QuestionEvent",
     "ReadyEvent",
+    "SetSpeechCommand",
+    "SetVoiceCommand",
     "StartListeningCommand",
     "StateEvent",
     "StopListeningCommand",
     "Subscription",
+    "VoiceInfo",
+    "VoiceLibrary",
     "VoiceOutput",
     "VoiceRecorder",
+    "VoiceSettingsEvent",
+    "VoiceSetup",
+    "VoiceSwitcher",
     "error_event",
     "local_loader",
 ]

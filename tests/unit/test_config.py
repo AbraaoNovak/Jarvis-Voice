@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -124,3 +126,14 @@ def test_invalid_origins_are_rejected(origin: str) -> None:
 def test_record_limit_is_bounded(seconds: float) -> None:
     with pytest.raises(ValidationError):
         Settings(max_record_seconds=seconds)
+
+
+def test_voice_names_may_have_accents_but_not_paths() -> None:
+    assert Settings(tts_voice="pt_PT-tugão-medium").tts_voice == "pt_PT-tugão-medium"
+    for invalid in ("pt_PT-tug/ão-medium", "pt_PT-tug÷o-medium", "pt_PT-Tugão-medium"):
+        with pytest.raises(ValidationError):
+            Settings(tts_voice=invalid)
+
+
+def test_preferences_live_in_the_data_folder() -> None:
+    assert Settings(data_dir=Path("dados")).preferences_file == Path("dados/preferences.json")

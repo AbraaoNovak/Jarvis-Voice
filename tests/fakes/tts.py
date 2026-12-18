@@ -31,13 +31,15 @@ class FakeTts:
         self.fail_on = fail_on
         self.delay = delay
         self.texts: list[str] = []
+        self.speeds: list[float] = []
 
     def load(self) -> None:
         return None
 
-    def synthesize(self, text: str) -> SpeechAudio:
+    def synthesize(self, text: str, speed: float = 1.0) -> SpeechAudio:
         time.sleep(self.delay)
         self.texts.append(text)
+        self.speeds.append(speed)
         if self.fail_on and self.fail_on in text:
             raise TtsError("voz quebrada")
         return SpeechAudio(np.full(2205, 0.1, np.float32), 22050)  # 0.1 s

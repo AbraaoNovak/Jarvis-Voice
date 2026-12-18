@@ -84,9 +84,11 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
 
     # Text-to-speech (Piper, on the CPU: the GPU memory stays for STT and the LLM).
+    # Voice used until another is chosen in the interface (the choice is saved in
+    # data/preferences.json and takes precedence). Same pattern as tts/voices.py.
     tts_voice: str = Field(
         default="pt_BR-cadu-medium",
-        pattern=r"^[a-z]{2,3}_[A-Z]{2}-[a-z0-9_]{1,40}-(x_low|low|medium|high)$",
+        pattern=r"^[a-z]{2,3}_[A-Z]{2}-[a-z0-9_à-öø-ÿ]{1,40}-(x_low|low|medium|high)$",
     )
     # Commit of rhasspy/piper-voices the voice is downloaded from. Pinned: a moving
     # branch could change the voice (or its license) without notice.
@@ -94,6 +96,8 @@ class Settings(BaseSettings):
         default="890beba2eedb4aa016bdea94cd4f8b0b47dfd359", pattern=r"^[A-Za-z0-9._-]{1,64}$"
     )
     tts_speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    # Silence between sentences, in seconds: short pauses make speech less hurried.
+    tts_sentence_pause: float = Field(default=0.2, ge=0.0, le=1.0)
     tts_volume: float = Field(default=1.0, ge=0.0, le=1.0)
     # Audio devices by exact name (see 'jarvis-mic-test --list'); empty = system default.
     audio_input_device: str | None = Field(default=None, max_length=200)
@@ -159,6 +163,10 @@ class Settings(BaseSettings):
     @property
     def voices_dir(self) -> Path:
         return self.models_dir / "piper"
+
+    @property
+    def preferences_file(self) -> Path:
+        return self.data_dir / "preferences.json"
 
     @property
     def api_docs_enabled(self) -> bool:

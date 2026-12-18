@@ -188,3 +188,29 @@ por SHA de commit, e o `GITHUB_TOKEN` só tem permissão de leitura.
   (traz uvloop, httptools, watchfiles e outros sem necessidade); `wsproto` (funciona, mas o
   `websockets` é o padrão do uvicorn e o mais usado).
 - **Revisar:** no M2, quando houver login, o token de sessão passa a vir da sessão autenticada.
+
+## TD-18 · Trocar de voz com o Jarvis rodando: Aceita
+
+- **Contexto:** o usuário quer trocar de voz, de velocidade e de pausa pela interface, a qualquer
+  momento, sem reiniciar e sem quebrar uma resposta em andamento. Uma voz nova pode precisar ser
+  baixada (63 MB) e leva segundos para carregar.
+- **Decisão:**
+  - O catálogo é fixo no servidor: as vozes em português conhecidas no commit fixado das vozes
+    Piper, mais as já instaladas. O cliente só escolhe um nome do catálogo; o servidor nunca
+    baixa um nome ou caminho vindo de fora.
+  - A voz nova carrega numa thread enquanto a atual continua falando. Ela passa a valer na
+    resposta seguinte: cada resposta guarda a voz, a velocidade e a pausa com que começou. Se a
+    carga falhar, a voz atual fica. Pedidos feitos durante a carga não se acumulam: no fim, só o
+    mais recente vale.
+  - A velocidade vira um argumento de `synthesize` (antes era fixa na carga da voz), o que também
+    serve para o Kokoro.
+  - A pausa entre frases é silêncio inserido antes de cada frase, menos a primeira: a resposta
+    não começa nem termina mais tarde.
+  - A escolha fica em `data/preferences.json` (escrita atômica, lida como entrada não confiável).
+    Ela vale mais que o `.env`, porque é a escolha mais recente do usuário. Se a voz salva não
+    carregar, o Jarvis usa a do `.env` e avisa.
+- **Alternativas:** reiniciar o servidor a cada troca (simples, mas interrompe tudo e recarrega
+  Whisper e modelo); trocar no meio da resposta (frases em duas vozes); aceitar qualquer nome de
+  voz do cliente (deixaria um site ou programa local mandar o servidor baixar arquivos);
+  preferências em banco (o SQLite só chega no M2).
+- **Revisar:** no M2, as preferências vão para o banco, por usuário.

@@ -11,8 +11,35 @@ const READY: JarvisEvent = {
   input_device: "Headset",
   output_device: "Alto-falantes",
   stt_model: "large-v3-turbo (cuda)",
-  voice: "pt_BR-cadu-medium",
   warnings: ["Voz em teste"],
+};
+
+const VOICES: JarvisEvent = {
+  type: "voice_settings",
+  voice: "pt_BR-cadu-medium",
+  pending: null,
+  speed: 1,
+  pause_seconds: 0.2,
+  voices: [
+    {
+      id: "pt_BR-cadu-medium",
+      name: "Cadu",
+      accent: "Português do Brasil",
+      quality: "média",
+      installed: true,
+      license: "CC0",
+      download_mb: null,
+    },
+    {
+      id: "pt_PT-tugão-medium",
+      name: "Tugão",
+      accent: "Português de Portugal",
+      quality: "média",
+      installed: false,
+      license: "CC0",
+      download_mb: 63,
+    },
+  ],
 };
 
 function play(...events: JarvisEvent[]): JarvisView {
@@ -113,5 +140,16 @@ describe("reduce", () => {
     expect(view.turns).toHaveLength(MAX_TURNS);
     expect(view.turns[0]?.question).toBe("P10");
     expect(view.activity.length).toBeLessThanOrEqual(80);
+  });
+  it("keeps the voice settings and logs loading and switching", () => {
+    if (VOICES.type !== "voice_settings") throw new Error("fixture");
+    const loading = { ...VOICES, pending: "pt_PT-tugão-medium" };
+    const switched = { ...VOICES, voice: "pt_PT-tugão-medium" };
+    const view = play(READY, VOICES, { ...VOICES, speed: 1.2 }, loading, switched);
+    expect(view.voice).toEqual(switched);
+    expect(view.activity.map((item) => item.text).slice(-2)).toEqual([
+      "Carregando a voz Tugão…",
+      "Voz trocada para Tugão",
+    ]);
   });
 });

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
+from app.services import tts
 from app.services.assistant import events
 
 PROTOCOL = Path(__file__).resolve().parents[3] / "frontend" / "src" / "api" / "protocol.ts"
@@ -45,6 +46,10 @@ def test_every_event_has_the_same_fields(model: type[BaseModel]) -> None:
     assert ts_fields(model.__name__) == set(model.model_fields)
 
 
+def test_voice_info_has_the_same_fields() -> None:
+    assert ts_fields("VoiceInfo") == set(events.VoiceInfo.model_fields)
+
+
 def test_event_list_and_parser_match() -> None:
     names = {model.__name__ for model in EVENT_MODELS}
     assert set(re.findall(r"\w+", ts_type("JarvisEvent"))) == names
@@ -59,3 +64,17 @@ def test_commands_match() -> None:
     assert ts_union("Command") == expected
     match = re.search(r"MAX_QUESTION_CHARACTERS = (\d+);", SOURCE)
     assert match and int(match.group(1)) == events.MAX_QUESTION_CHARACTERS
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("MIN_SPEED", tts.MIN_SPEED),
+        ("MAX_SPEED", tts.MAX_SPEED),
+        ("MIN_PAUSE", tts.MIN_PAUSE),
+        ("MAX_PAUSE", tts.MAX_PAUSE),
+    ],
+)
+def test_voice_limits_match(name: str, value: float) -> None:
+    match = re.search(rf"export const {name} = ([\d.]+);", SOURCE)
+    assert match and float(match.group(1)) == value

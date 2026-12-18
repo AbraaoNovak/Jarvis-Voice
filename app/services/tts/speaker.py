@@ -4,6 +4,10 @@ Two tasks share a small queue. The producer splits the text into sentences and
 synthesizes them in a worker thread; the consumer plays them in order. ``stop``
 interrupts at once: playback stops within one audio block, pending sentences are
 dropped and the producer is cancelled.
+
+The voice, pace and pause between sentences can change at any moment
+(``use_voice``, ``set_style``); an answer already being spoken keeps the ones it
+started with, so a sentence is never cut or spoken in two voices.
 """
 
 from __future__ import annotations
@@ -13,13 +17,29 @@ import contextlib
 import threading
 import time
 from collections.abc import AsyncIterable, AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+
+import numpy as np
 
 from app.services.audio import AudioDevice, Player
-from app.services.tts.base import SpeechAudio, TextToSpeech
+from app.services.tts.base import (
+    MAX_PAUSE,
+    MAX_SPEED,
+    MIN_PAUSE,
+    MIN_SPEED,
+    SpeechAudio,
+    TextToSpeech,
+)
 from app.services.tts.sentences import SentenceSplitter, clean_for_speech
 
 DEFAULT_QUEUE_SIZE = 4  # sentences synthesized ahead of playback
+
+
+@dataclass(frozen=True)
+class _Style:
+    tts: TextToSpeech
+    speed: float
+    pause_seconds: float
 
 
 @dataclass(frozen=True)
@@ -58,11 +78,14 @@ class Speaker:
         device: AudioDevice,
         *,
         volume: float = 1.0,
+        speed: float = 1.0,
+        pause_seconds: float = 0.0,
         queue_size: int = DEFAULT_QUEUE_SIZE,
     ) -> None:
         if queue_size < 1:
             raise ValueError("queue_size must be positive")
-        self._tts = tts
+        self._style = _Style(tts, 1.0, 0.0)
+        self.set_style(speed, pause_seconds)
         self._player = player
         self._device = device
         self._volume = volume
@@ -73,6 +96,18 @@ class Speaker:
     def stop(self) -> None:
         self._stop_requested.set()
         self._player.stop()
+
+    def use_voice(self, tts: TextToSpeech) -> None:
+        """Speak the next answers with another (already loaded) voice."""
+        self._style = replace(self._style, tts=tts)
+
+    def set_style(self, speed: float, pause_seconds: float) -> None:
+        """Pace (1.0 = natural) and silence between sentences, from the next answer on."""
+        if not MIN_SPEED <= speed <= MAX_SPEED:
+            raise ValueError(f"speed must be between {MIN_SPEED} and {MAX_SPEED}")
+        if not MIN_PAUSE <= pause_seconds <= MAX_PAUSE:
+            raise ValueError(f"pause must be between {MIN_PAUSE} and {MAX_PAUSE} seconds")
+        self._style = replace(self._style, speed=speed, pause_seconds=pause_seconds)
 
     async def speak(self, text: str) -> SpeechResult:
         async def single() -> AsyncIterator[str]:
@@ -86,7 +121,7 @@ class Speaker:
         self._synthesis_seconds = 0.0
         started = time.perf_counter()
         queue: asyncio.Queue[SpeechAudio | _Failed | _End] = asyncio.Queue(self._queue_size)
-        producer = asyncio.create_task(self._produce(pieces, queue))
+        producer = asyncio.create_task(self._produce(pieces, queue, self._style))
         sentences, audio_seconds = 0, 0.0
         first_audio: float | None = None
         interrupted = False
@@ -135,14 +170,16 @@ class Speaker:
         self,
         pieces: AsyncIterable[str],
         queue: asyncio.Queue[SpeechAudio | _Failed | _End],
+        style: _Style,
     ) -> None:
         splitter = SentenceSplitter()
+        spoken = 0
         try:
             async for piece in pieces:
                 for sentence in splitter.feed(piece):
-                    await self._synthesize_into(sentence, queue)
+                    spoken += await self._synthesize_into(sentence, queue, style, spoken > 0)
             for sentence in splitter.flush():
-                await self._synthesize_into(sentence, queue)
+                spoken += await self._synthesize_into(sentence, queue, style, spoken > 0)
             await queue.put(_END)
         except asyncio.CancelledError:
             raise
@@ -150,15 +187,26 @@ class Speaker:
             await queue.put(_Failed(exc))
 
     async def _synthesize_into(
-        self, sentence: str, queue: asyncio.Queue[SpeechAudio | _Failed | _End]
-    ) -> None:
+        self,
+        sentence: str,
+        queue: asyncio.Queue[SpeechAudio | _Failed | _End],
+        style: _Style,
+        after_another: bool,
+    ) -> int:
+        """Queue one sentence; returns 1 if it produced audio. The pause goes before
+        every sentence but the first, so the answer neither starts nor ends late."""
         if self._stop_requested.is_set():
-            return
+            return 0
         speakable = clean_for_speech(sentence)
         if not speakable:
-            return
+            return 0
         started = time.perf_counter()
-        audio = await asyncio.to_thread(self._tts.synthesize, speakable)
+        audio = await asyncio.to_thread(style.tts.synthesize, speakable, style.speed)
         self._synthesis_seconds += time.perf_counter() - started
-        if audio.samples.size:
-            await queue.put(audio)
+        if not audio.samples.size:
+            return 0
+        if after_another and style.pause_seconds > 0:
+            silence = np.zeros(round(style.pause_seconds * audio.sample_rate), np.float32)
+            audio = SpeechAudio(np.concatenate([silence, audio.samples]), audio.sample_rate)
+        await queue.put(audio)
+        return 1

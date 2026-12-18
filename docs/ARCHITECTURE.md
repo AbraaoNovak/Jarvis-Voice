@@ -106,11 +106,15 @@ errados e tipos desconhecidos são recusados, sem ecoar o conteúdo).
 | `ask` | `text` (1 a 2000 caracteres) | Pergunta escrita |
 | `cancel` | | Interrompe o que estiver em andamento |
 | `clear` | | Esquece a conversa |
+| `set_voice` | `voice`: um `id` da lista de vozes | Troca de voz a partir da próxima resposta |
+| `set_speech` | `speed` (0,5 a 2), `pause_seconds` (0 a 1) | Velocidade e pausa entre frases |
+| `preview_voice` | | Fala uma frase de exemplo (fora da conversa) |
 
 | Do Jarvis | Campos |
 |---|---|
 | `state` | `state`: `loading`, `idle`, `listening`, `transcribing`, `thinking`, `speaking`, `unavailable` |
-| `ready` | `voice_input`, `voice_output`, `model`, dispositivos, modelo de fala, voz, `warnings` |
+| `ready` | `voice_input`, `voice_output`, `model`, dispositivos, modelo de fala, `warnings` |
+| `voice_settings` | `voice`, `pending` (voz carregando), `speed`, `pause_seconds`, `voices` (nome, sotaque, qualidade, instalada, licença, tamanho) |
 | `level` | `rms_dbfs`, `peak_dbfs` do microfone real, cerca de 20 por segundo, só ouvindo |
 | `question` | `text`, `source` (`voice` ou `text`) |
 | `answer_delta` | `text`: pedaço da resposta enquanto é gerada |
@@ -118,8 +122,8 @@ errados e tipos desconhecidos são recusados, sem ecoar o conteúdo).
 | `error` | `code` (`audio`, `stt`, `ai`, `tts`, `no_speech`, `not_ready`, `invalid`, `internal`), `message` em português |
 | `cleared` | |
 
-Ao conectar, o cliente recebe o estado atual (`state`, `ready` e o motivo de indisponibilidade, se
-houver). Cada cliente tem uma fila própria e limitada: um cliente lento perde só níveis do
+Ao conectar, o cliente recebe o estado atual (`state`, `ready`, `voice_settings` e o motivo de
+indisponibilidade, se houver). Cada cliente tem uma fila própria e limitada: um cliente lento perde só níveis do
 microfone; se fosse perder outro evento, a conexão é fechada (código 1013) para ele reconectar e
 receber o estado de novo.
 
@@ -192,13 +196,18 @@ app/
   services/tts/        base.py            contrato TextToSpeech e SpeechAudio
                        piper_engine.py    Piper na CPU (único módulo que importa o piper_tts)
                        voices.py          vozes: caminho, download por commit fixo, licença
+                       library.py         catálogo de vozes, escolha salva (voz, ritmo, pausa)
                        sentences.py       divide o texto em frases enquanto chega; limpa para fala
-                       speaker.py         sintetiza a próxima frase enquanto a atual toca; parar
+                       speaker.py         sintetiza a próxima frase enquanto a atual toca; parar;
+                                          voz, velocidade e pausa novas valem na próxima resposta
   services/audio/wav.py                   grava WAV só quando o usuário pede
   services/assistant/  orchestrator.py    máquina de estados, turnos, interrupção
                        components.py      carrega microfone+STT, voz e LLM em paralelo, sem falhar tudo
                        events.py          eventos e comandos (Pydantic, uniões discriminadas)
                        bus.py             entrega eventos a cada cliente, com fila limitada
+                       voice.py           troca de voz em segundo plano; a mais recente vence
+                       errors.py          falhas viram eventos de erro em português
+  core/preferences.py  data/preferences.json: escolhas do usuário, escrita atômica
   diagnostics/         `jarvis-doctor`, `jarvis-mic-test`, `jarvis-stt-test`, `jarvis-chat`,
                        `jarvis-tts-test`, `jarvis-talk`
   services/system/     gpu.py             uso da GPU (nvidia-smi), com cache de 2 s

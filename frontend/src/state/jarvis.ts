@@ -8,6 +8,7 @@ import type {
   ErrorCode,
   JarvisEvent,
   ReadyEvent,
+  VoiceSettingsEvent,
 } from "../api/protocol";
 
 export const MAX_TURNS = 50;
@@ -49,6 +50,7 @@ export interface JarvisView {
   connection: ConnectionStatus;
   assistant: AssistantState | null;
   ready: ReadyEvent | null;
+  voice: VoiceSettingsEvent | null; // null: no voice output (answers are only written)
   level: Level | null; // only while listening
   turns: Turn[];
   activity: Activity[];
@@ -64,6 +66,7 @@ export const initialView: JarvisView = {
   connection: "connecting",
   assistant: null,
   ready: null,
+  voice: null,
   level: null,
   turns: [],
   activity: [],
@@ -102,6 +105,11 @@ export function describeStats(stats: AnswerStats): string {
     parts.push(`primeira fala ${formatSeconds(stats.firstAudioSeconds)}`);
   if (stats.totalSeconds !== null) parts.push(`total ${formatSeconds(stats.totalSeconds)}`);
   return parts.join(" · ");
+}
+
+/** The display name of a voice ("Faber"), or its id if it is not in the list. */
+export function voiceName(settings: VoiceSettingsEvent, id: string): string {
+  return settings.voices.find((voice) => voice.id === id)?.name ?? id;
 }
 
 function statsOf(answer: AnswerEvent): AnswerStats {
@@ -184,6 +192,15 @@ function onEvent(view: JarvisView, event: JarvisEvent, time: number): JarvisView
       return event.interrupted
         ? log(next, "answer", "Resposta interrompida", time)
         : log(next, "answer", `Resposta: ${describeStats(stats)}`, time);
+    }
+    case "voice_settings": {
+      const next: JarvisView = { ...view, voice: event };
+      const previous = view.voice;
+      if (event.pending !== null && event.pending !== previous?.pending)
+        return log(next, "notice", `Carregando a voz ${voiceName(event, event.pending)}…`, time);
+      if (previous !== null && event.voice !== previous.voice)
+        return log(next, "notice", `Voz trocada para ${voiceName(event, event.voice)}`, time);
+      return next;
     }
     case "cleared":
       return log({ ...view, turns: [] }, "notice", "Conversa esquecida", time);

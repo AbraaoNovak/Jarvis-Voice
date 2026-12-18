@@ -173,7 +173,7 @@ def test_websocket_connection_limit(live: TestClient) -> None:
 
 def hello(client: TestClient, ws: WebSocketTestSession) -> None:
     ws.send_json({"type": "hello", "token": token(client)})
-    receive_until(ws, "ready")
+    receive_until(ws, "voice_settings")  # the end of the snapshot (state, ready, voice)
 
 
 def test_question_and_answer_over_the_websocket(live: TestClient, kit: Kit) -> None:
@@ -186,6 +186,17 @@ def test_question_and_answer_over_the_websocket(live: TestClient, kit: Kit) -> N
     assert {"type": "state", "state": "thinking"} in events
     assert events[-1]["text"] == ANSWER
     assert kit.speaker is not None and kit.speaker.spoken
+
+
+def test_voice_switch_over_the_websocket(live: TestClient, kit: Kit) -> None:
+    with connect(live) as ws:
+        hello(live, ws)
+        ws.send_json({"type": "set_voice", "voice": "pt_BR-faber-medium"})
+        seen = receive_until(ws, "voice_settings")
+        while seen[-1]["pending"] is not None:
+            seen = receive_until(ws, "voice_settings")
+    assert seen[-1]["voice"] == "pt_BR-faber-medium"
+    assert kit.library.saved[-1].voice == "pt_BR-faber-medium"
 
 
 def test_voice_commands_over_the_websocket(live: TestClient) -> None:
@@ -207,6 +218,10 @@ def test_voice_commands_over_the_websocket(live: TestClient) -> None:
         '{"type": "ask", "text": 42}',
         '{"type": "cancel", "extra": true}',
         '{"type": "hello", "token": "again"}',
+        '{"type": "set_voice", "voice": ""}',
+        '{"type": "set_speech", "speed": 5, "pause_seconds": 0.2}',
+        '{"type": "set_speech", "speed": 1.0, "pause_seconds": "0.2"}',
+        '{"type": "set_speech", "speed": true, "pause_seconds": 0.2}',
     ],
 )
 def test_invalid_commands_get_an_error_without_echo(live: TestClient, message: str) -> None:

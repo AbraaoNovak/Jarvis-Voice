@@ -59,12 +59,14 @@ def describe(info: TtsEngineInfo) -> str:
     )
 
 
-def synthesize_text(engine: PiperEngine, text: str) -> tuple[SpeechAudio, float]:
+def synthesize_text(
+    engine: PiperEngine, text: str, speed: float = 1.0
+) -> tuple[SpeechAudio, float]:
     """All sentences joined, plus the synthesis time."""
     splitter = SentenceSplitter()
     sentences = [s for s in (*splitter.feed(text), *splitter.flush()) if clean_for_speech(s)]
     started = time.perf_counter()
-    parts = [engine.synthesize(clean_for_speech(sentence)) for sentence in sentences]
+    parts = [engine.synthesize(clean_for_speech(sentence), speed) for sentence in sentences]
     elapsed = time.perf_counter() - started
     rate = parts[0].sample_rate if parts else 22050
     samples = np.concatenate([p.samples for p in parts]) if parts else np.zeros(0, np.float32)
@@ -88,16 +90,15 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings_or_exit()
     configure_logging("WARNING", "console")
     config = config_from_settings(settings)
-    config = dataclasses.replace(
-        config, voice=args.voice or config.voice, speed=args.speed or config.speed
-    )
+    config = dataclasses.replace(config, voice=args.voice or config.voice)
+    speed = args.speed or settings.tts_speed
     engine = PiperEngine(
         config,
         on_download=lambda voice: print(f"Baixando a voz {voice} (só na primeira vez)..."),
     )
     try:
         print(describe(engine.load()))
-        audio, synthesis_seconds = synthesize_text(engine, args.text)
+        audio, synthesis_seconds = synthesize_text(engine, args.text, speed)
         if not audio.samples.size:
             print("Nada para falar nesse texto.")
             return 1

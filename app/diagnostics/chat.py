@@ -162,7 +162,14 @@ def create_speaker(settings: Settings) -> Speaker:
     print(
         f"Voz: {info.voice}, pronta em {info.load_seconds:.1f} s. Saída: {selection.device.name}."
     )
-    return Speaker(engine, Player(backend), selection.device, volume=settings.tts_volume)
+    return Speaker(
+        engine,
+        Player(backend),
+        selection.device,
+        volume=settings.tts_volume,
+        speed=settings.tts_speed,
+        pause_seconds=settings.tts_sentence_pause,
+    )
 
 
 async def run(

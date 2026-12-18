@@ -17,7 +17,8 @@ from app.services.tts.base import VoiceNotFoundError
 
 REPOSITORY = "rhasspy/piper-voices"
 VOICE_NAME = re.compile(
-    r"^(?P<language>[a-z]{2,3})_(?P<region>[A-Z]{2})-(?P<speaker>[a-z0-9_]{1,40})"
+    # Speaker names may carry accents (pt_PT-tugão-medium); never "/", "\\" or ".".
+    r"^(?P<language>[a-z]{2,3})_(?P<region>[A-Z]{2})-(?P<speaker>[a-z0-9_à-öø-ÿ]{1,40})"
     r"-(?P<quality>x_low|low|medium|high)$"
 )
 MAX_LICENSE_CHARS = 200

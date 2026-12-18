@@ -12,6 +12,9 @@ speaking) runs in a separate "turn" task, which keeps the assistant responsive:
 ``start_listening`` during an answer interrupts it at once (barge-in), and so do
 ``ask``, ``cancel`` and ``clear``.
 
+The voice can be changed at any time (``set_voice``, ``set_speech``): see
+``voice.py``. ``preview_voice`` says a short sample, like a tiny answer.
+
 Privacy: neither the questions nor the answers are logged, and the recording
 exists only in memory until it is transcribed.
 """
@@ -22,12 +25,11 @@ import asyncio
 import contextlib
 import logging
 import time
-from collections.abc import AsyncGenerator, AsyncIterable, Awaitable, Callable, Coroutine
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
 from app.services.ai import (
-    AiError,
     ChatMessage,
     ChatModel,
     ChatStats,
@@ -36,6 +38,7 @@ from app.services.ai import (
     ThinkingDelta,
 )
 from app.services.assistant.bus import EventBus
+from app.services.assistant.errors import error_event
 from app.services.assistant.events import (
     AnswerDeltaEvent,
     AnswerEvent,
@@ -49,30 +52,28 @@ from app.services.assistant.events import (
     ErrorEvent,
     Event,
     LevelEvent,
+    PreviewVoiceCommand,
     QuestionEvent,
     ReadyEvent,
+    SetSpeechCommand,
+    SetVoiceCommand,
     StartListeningCommand,
     StateEvent,
     StopListeningCommand,
 )
+from app.services.assistant.voice import VoiceOutput, VoiceSetup, VoiceSwitcher
 from app.services.audio import AudioError, AudioLevel, Recording
 from app.services.audio.dsp import SILENCE_PEAK_DBFS
-from app.services.stt import SpeechToText, SttError
-from app.services.tts import SpeechResult, TtsError
+from app.services.stt import SpeechToText
+from app.services.tts import SpeechResult
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_RECORD_SECONDS = 30.0
 MIN_SPEECH_SECONDS = 0.3  # shorter recordings are accidental key presses
 LevelListener = Callable[[AudioLevel], None]
-
-GENERIC_FAILURE = "Algo deu errado ao responder. Os detalhes estão no log do servidor."
-_ERROR_CODES: tuple[tuple[type[Exception], ErrorCode], ...] = (
-    (AudioError, ErrorCode.AUDIO),
-    (SttError, ErrorCode.STT),
-    (AiError, ErrorCode.AI),
-    (TtsError, ErrorCode.TTS),
-)
+PREVIEW_TEXT = "Olá! Eu sou o Jarvis. É assim que eu vou falar com você."
+NO_VOICE = "A voz não está disponível: as respostas são só escritas."
 
 
 class VoiceRecorder(Protocol):
@@ -81,14 +82,6 @@ class VoiceRecorder(Protocol):
     def start(self) -> None: ...
 
     def stop(self) -> Recording: ...
-
-
-class VoiceOutput(Protocol):
-    """Speaks streamed text (``Speaker``). ``stop`` interrupts at once."""
-
-    def stop(self) -> None: ...
-
-    async def speak_stream(self, pieces: AsyncIterable[str]) -> SpeechResult: ...
 
 
 @dataclass
@@ -104,7 +97,7 @@ class Components:
     input_device: str | None = None
     output_device: str | None = None
     stt_model: str | None = None
-    voice: str | None = None
+    voices: VoiceSetup | None = None  # voice choice and catalog, with the speaker
     warnings: tuple[str, ...] = ()
     close: Callable[[], Awaitable[None]] | None = None
 
@@ -120,23 +113,12 @@ class Components:
             input_device=self.input_device if self.voice_input else None,
             output_device=self.output_device if self.speaker is not None else None,
             stt_model=self.stt_model if self.voice_input else None,
-            voice=self.voice if self.speaker is not None else None,
             warnings=self.warnings,
         )
 
 
 # Builds the components; receives the callback for microphone levels.
 Loader = Callable[[LevelListener], Awaitable[Components]]
-
-
-def error_event(exc: BaseException) -> ErrorEvent:
-    """Known failures carry a user-facing message; anything else stays in the log."""
-    for error_type, code in _ERROR_CODES:
-        if isinstance(exc, error_type):
-            logger.warning("assistant step failed", extra={"error": type(exc).__name__})
-            return ErrorEvent(code=code, message=str(exc))
-    logger.error("assistant step failed unexpectedly", exc_info=exc)
-    return ErrorEvent(code=ErrorCode.INTERNAL, message=GENERIC_FAILURE)
 
 
 @dataclass
@@ -164,6 +146,7 @@ class Assistant:
         self._lock = asyncio.Lock()
         self._state = AssistantState.LOADING
         self._components: Components | None = None
+        self._voices: VoiceSwitcher | None = None
         self._unavailable: ErrorEvent | None = None
         self._load_task: asyncio.Task[None] | None = None
         self._turn: asyncio.Task[None] | None = None
@@ -202,6 +185,9 @@ class Assistant:
         async with self._lock:
             await self._discard_recording()
             await self._interrupt_turn()
+        voices, self._voices = self._voices, None
+        if voices is not None:
+            await voices.aclose()
         components, self._components = self._components, None
         if components is not None and components.close is not None:
             try:
@@ -214,6 +200,8 @@ class Assistant:
         events: list[Event] = [StateEvent(state=self._state)]
         if self._components is not None:
             events.append(self._components.ready_event())
+        if self._voices is not None:
+            events.append(self._voices.event())
         if self._unavailable is not None:
             events.append(self._unavailable)
         return events
@@ -232,6 +220,9 @@ class Assistant:
             return
         self._components = components
         self._bus.publish(components.ready_event())
+        if components.voices is not None and components.speaker is not None:
+            self._voices = VoiceSwitcher(components.voices, components.speaker, self._bus.publish)
+            self._bus.publish(self._voices.event())
         self._set_state(AssistantState.IDLE)
         logger.info(
             "assistant ready",
@@ -277,6 +268,19 @@ class Assistant:
             await self._stop_listening(components)
         elif isinstance(command, AskCommand):
             await self._ask(components, command.text)
+        elif isinstance(command, SetVoiceCommand):
+            if (voices := self._voice_switcher()) is not None:
+                voices.request(command.voice)
+        elif isinstance(command, SetSpeechCommand):
+            if (voices := self._voice_switcher()) is not None:
+                await voices.set_speech(command.speed, command.pause_seconds)
+        elif isinstance(command, PreviewVoiceCommand):
+            await self._preview(components)
+
+    def _voice_switcher(self) -> VoiceSwitcher | None:
+        if self._voices is None:
+            self._bus.publish(ErrorEvent(code=ErrorCode.NOT_READY, message=NO_VOICE))
+        return self._voices
 
     def _ready_components(self) -> Components | None:
         if self._components is not None:
@@ -331,6 +335,15 @@ class Assistant:
         await self._discard_recording()
         await self._interrupt_turn()
         self._begin_turn(self._answer(components, question, "text"))
+
+    async def _preview(self, components: Components) -> None:
+        speaker = components.speaker
+        if speaker is None:
+            self._bus.publish(ErrorEvent(code=ErrorCode.NOT_READY, message=NO_VOICE))
+            return
+        await self._discard_recording()
+        await self._interrupt_turn()
+        self._begin_turn(self._speak_sample(speaker))
 
     # ------------------------------------------------------------ recording/turns
 
@@ -392,6 +405,15 @@ class Assistant:
             self._no_speech("Não entendi o que foi dito. Pode repetir?")
             return
         await self._answer(components, question, "voice")
+
+    async def _speak_sample(self, speaker: VoiceOutput) -> None:
+        """Not part of the conversation: nothing is asked, answered or remembered."""
+        self._set_state(AssistantState.SPEAKING)
+
+        async def sample() -> AsyncIterator[str]:
+            yield PREVIEW_TEXT
+
+        await speaker.speak_stream(sample())
 
     def _no_speech(self, message: str) -> None:
         self._bus.publish(ErrorEvent(code=ErrorCode.NO_SPEECH, message=message))

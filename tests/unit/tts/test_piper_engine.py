@@ -66,8 +66,8 @@ def test_broken_voice_files_give_a_friendly_error(tmp_path: Path) -> None:
 def test_synthesize_joins_chunks_and_applies_speed(tmp_path: Path) -> None:
     install(tmp_path)
     loader = Loader()
-    engine = PiperEngine(PiperConfig(VOICE, tmp_path, speed=1.25), voice_loader=loader)
-    audio = engine.synthesize("  Uma frase. Outra frase.  ")
+    engine = PiperEngine(PiperConfig(VOICE, tmp_path), voice_loader=loader)
+    audio = engine.synthesize("  Uma frase. Outra frase.  ", speed=1.25)
     assert audio.samples.dtype == np.float32
     assert audio.samples.size == 200 and audio.sample_rate == 22050
     assert audio.seconds == pytest.approx(200 / 22050)
@@ -101,5 +101,7 @@ def test_concurrent_first_use_loads_once(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("speed", [0.4, 2.5])
 def test_invalid_speed(tmp_path: Path, speed: float) -> None:
+    install(tmp_path)
+    engine = PiperEngine(PiperConfig(VOICE, tmp_path), voice_loader=Loader())
     with pytest.raises(ValueError):
-        PiperConfig(VOICE, tmp_path, speed=speed)
+        engine.synthesize("Oi", speed=speed)

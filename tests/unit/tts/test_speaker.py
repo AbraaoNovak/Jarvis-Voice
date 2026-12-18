@@ -122,8 +122,8 @@ def test_synthesis_runs_ahead_of_playback() -> None:
     tts = FakeTts(delay=0.01)
     original = tts.synthesize
 
-    def synthesize(text: str) -> SpeechAudio:
-        audio = original(text)
+    def synthesize(text: str, speed: float = 1.0) -> SpeechAudio:
+        audio = original(text, speed)
         order.append(f"tts:{text}")
         return audio
 
@@ -138,3 +138,54 @@ def test_synthesis_runs_ahead_of_playback() -> None:
 def test_invalid_queue_size() -> None:
     with pytest.raises(ValueError):
         Speaker(FakeTts(), FakePlayer(), DEVICE, queue_size=0)  # type: ignore[arg-type]
+
+
+def test_pause_goes_between_sentences_only() -> None:
+    player = FakePlayer()
+    lengths: list[int] = []
+    player.on_play = lambda _count: None
+    original = player.play
+
+    def play(samples: object, rate: float, device: object, *, volume: float) -> bool:
+        lengths.append(len(samples))  # type: ignore[arg-type]
+        return original(samples, rate, device, volume=volume)  # type: ignore[arg-type]
+
+    player.play = play  # type: ignore[method-assign]
+    speaker = Speaker(FakeTts(), player, DEVICE, pause_seconds=0.5)  # type: ignore[arg-type]
+    result = asyncio.run(speaker.speak("Um. Dois. Três."))
+    # 0.1 s of speech each; half a second of silence before the 2nd and the 3rd.
+    assert lengths == [2205, 2205 + 11025, 2205 + 11025]
+    assert result.audio_seconds == pytest.approx(0.3 + 1.0)
+
+
+def test_speed_reaches_the_voice() -> None:
+    tts = FakeTts()
+    speaker = Speaker(tts, FakePlayer(), DEVICE, speed=1.3)  # type: ignore[arg-type]
+    asyncio.run(speaker.speak("Um. Dois."))
+    assert tts.speeds == [1.3, 1.3]
+
+
+def test_new_voice_and_style_wait_for_the_next_answer() -> None:
+    first, second = FakeTts(), FakeTts()
+    player = FakePlayer()
+    speaker = Speaker(first, player, DEVICE)  # type: ignore[arg-type]
+
+    def change_mid_answer(count: int) -> None:
+        if count == 1:
+            speaker.use_voice(second)  # type: ignore[arg-type]
+            speaker.set_style(1.5, 0.0)
+
+    player.on_play = change_mid_answer
+    asyncio.run(speaker.speak("Um. Dois. Três."))
+    assert first.texts == ["Um.", "Dois.", "Três."] and second.texts == []
+    assert first.speeds == [1.0, 1.0, 1.0]
+
+    asyncio.run(speaker.speak("Quatro."))
+    assert second.texts == ["Quatro."] and second.speeds == [1.5]
+
+
+@pytest.mark.parametrize(("speed", "pause"), [(0.4, 0.2), (2.1, 0.2), (1.0, -0.1), (1.0, 1.5)])
+def test_invalid_style(speed: float, pause: float) -> None:
+    speaker, _tts, _player = make()
+    with pytest.raises(ValueError):
+        speaker.set_style(speed, pause)

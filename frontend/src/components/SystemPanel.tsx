@@ -45,7 +45,6 @@ export function SystemPanel({ ready, gpus }: { ready: ReadyEvent | null; gpus: G
       <dl className="rows">
         <Row term="Modelo de IA" value={ready?.model ?? "Indisponível"} />
         <Row term="Reconhecimento" value={ready?.stt_model ?? "Indisponível"} />
-        <Row term="Voz" value={ready?.voice ?? "Sem voz (só texto)"} />
         <Row term="Saída de áudio" value={ready?.output_device ?? "Indisponível"} />
       </dl>
       {gpus === null ? null : gpus.length === 0 ? (

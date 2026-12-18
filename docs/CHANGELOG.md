@@ -49,6 +49,23 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Saída de áudio configurável por nome (`JARVIS_AUDIO_OUTPUT_DEVICE`).
 - Dependência: `piper-tts` (GPL-3.0; ver TD-05 e TD-12).
 
+### Adicionado (troca de voz)
+
+- Painel "Voz" na interface: escolher a voz (Cadu, Faber, Jeff, Edresson e Tugão, com sotaque
+  de Portugal), a velocidade e a pausa entre frases, e ouvir um exemplo. Vozes ainda não
+  instaladas são baixadas na hora, do commit fixado.
+- A troca não interrompe nada: a voz nova carrega em segundo plano e vale a partir da próxima
+  resposta; se falhar, a atual continua.
+- As escolhas ficam em `data/preferences.json` e voltam ao reiniciar.
+- Pausa entre frases (`JARVIS_TTS_SENTENCE_PAUSE`, padrão 0,2 s): a fala fica menos corrida.
+- Protocolo: evento `voice_settings`; comandos `set_voice`, `set_speech` e `preview_voice`.
+- `jarvis-talk` mostra a voz em uso e as trocas.
+
+### Alterado
+
+- O evento `ready` não traz mais a voz (agora está em `voice_settings`).
+- A velocidade da fala é escolhida a cada síntese, não mais ao carregar a voz.
+
 ### Adicionado (interface)
 
 - M1, passo 6: interface em `frontend/` (React, TypeScript, Vite), servida pelo backend em

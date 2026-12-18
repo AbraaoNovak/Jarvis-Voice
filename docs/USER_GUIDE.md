@@ -189,6 +189,12 @@ carregam, o selo no canto superior direito mostra "Carregando"; depois, "Pronto"
   **Cancelar** só interrompe.
 - **Escrever:** a caixa "Escreva uma pergunta…" funciona mesmo sem microfone.
 - **Esquecer conversa** apaga o contexto da conversa atual (nada é salvo em disco).
+- **Voz:** no painel "Voz", escolha outra voz na lista (as que dizem "baixar ~63 MB" são
+  baixadas na hora, só na primeira vez). Enquanto ela carrega, a voz atual continua respondendo;
+  a nova vale a partir da próxima resposta. Há sotaque do Brasil e de Portugal (Tugão).
+  **Velocidade** (1,00× é a natural) e **Pausa entre frases** valem na próxima resposta. **Ouvir
+  exemplo** fala uma frase de teste. As escolhas ficam salvas em `data\preferences.json` e voltam
+  quando o Jarvis reinicia; apague esse arquivo para voltar ao que está no `.env`.
 - **Painel à direita:** o nível real do microfone enquanto o Jarvis ouve, os modelos e
   dispositivos em uso, a memória da GPU e a atividade recente, com os tempos de cada resposta.
 

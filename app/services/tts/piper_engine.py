@@ -20,7 +20,14 @@ import numpy as np
 import numpy.typing as npt
 
 from app.core.config import Settings
-from app.services.tts.base import SpeechAudio, TtsEngineInfo, TtsError, VoiceNotFoundError
+from app.services.tts.base import (
+    MAX_SPEED,
+    MIN_SPEED,
+    SpeechAudio,
+    TtsEngineInfo,
+    TtsError,
+    VoiceNotFoundError,
+)
 from app.services.tts.voices import (
     Downloader,
     declared_license,
@@ -49,7 +56,7 @@ class _Voice(Protocol):
 VoiceLoader = Callable[[Path, Path], _Voice]
 
 
-class _PiperVoiceAdapter:
+class PiperVoiceAdapter:
     """Narrows ``piper_tts.PiperVoice`` to what Jarvis uses."""
 
     def __init__(self, model: Path, config: Path) -> None:
@@ -68,12 +75,7 @@ class PiperConfig:
     voice: str
     voices_dir: Path
     revision: str = "main"
-    speed: float = 1.0  # 1.0 = the voice's natural pace; 1.2 = 20% faster
     allow_download: bool = True
-
-    def __post_init__(self) -> None:
-        if not 0.5 <= self.speed <= 2.0:
-            raise ValueError("speed must be between 0.5 and 2.0")
 
 
 class PiperEngine:
@@ -83,7 +85,7 @@ class PiperEngine:
         self,
         config: PiperConfig,
         *,
-        voice_loader: VoiceLoader = _PiperVoiceAdapter,
+        voice_loader: VoiceLoader = PiperVoiceAdapter,
         downloader: Downloader = hf_downloader,
         on_download: Callable[[str], None] | None = None,
     ) -> None:
@@ -145,16 +147,18 @@ class PiperEngine:
         )
         return info
 
-    def synthesize(self, text: str) -> SpeechAudio:
+    def synthesize(self, text: str, speed: float = 1.0) -> SpeechAudio:
+        if not MIN_SPEED <= speed <= MAX_SPEED:
+            raise ValueError(f"speed must be between {MIN_SPEED} and {MAX_SPEED}")
         self.load()
-        return self._run(text)
+        return self._run(text, speed)
 
-    def _run(self, text: str) -> SpeechAudio:
+    def _run(self, text: str, speed: float = 1.0) -> SpeechAudio:
         voice = self._voice
         if voice is None:
             raise TtsError("A voz não está carregada.")
         try:
-            chunks = list(voice.synthesize(text.strip(), 1.0 / self._config.speed))
+            chunks = list(voice.synthesize(text.strip(), 1.0 / speed))
         except Exception as exc:
             raise TtsError(f"Falha ao sintetizar a fala ({type(exc).__name__}).") from exc
         if not chunks:  # nothing speakable, e.g. only punctuation
@@ -171,5 +175,4 @@ def config_from_settings(settings: Settings) -> PiperConfig:
         voice=settings.tts_voice,
         voices_dir=settings.voices_dir,
         revision=settings.tts_voice_revision,
-        speed=settings.tts_speed,
     )
