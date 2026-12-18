@@ -13,13 +13,22 @@ from app.services.audio.dsp import Samples, resample
 DEFAULT_BLOCK_MS = 20
 # Extra wait beyond the clip length before giving up on a stuck driver.
 FINISH_GRACE_SECONDS = 5.0
+# How long a new clip waits for an interrupted one to release the device.
+BUSY_WAIT_SECONDS = 1.0
 
 
 class Player:
     """Plays one clip at a time. ``play`` blocks; ``stop`` may be called from any thread."""
 
-    def __init__(self, backend: AudioBackend, *, block_ms: int = DEFAULT_BLOCK_MS) -> None:
+    def __init__(
+        self,
+        backend: AudioBackend,
+        *,
+        block_ms: int = DEFAULT_BLOCK_MS,
+        busy_wait_seconds: float = BUSY_WAIT_SECONDS,
+    ) -> None:
         self._backend = backend
+        self._busy_wait_seconds = busy_wait_seconds
         self._block_ms = block_ms
         self._stop_requested = threading.Event()
         self._busy = threading.Lock()
@@ -40,7 +49,9 @@ class Player:
             raise ValueError("volume must be between 0.0 and 1.0")
         if device.max_output_channels <= 0:
             raise ValueError(f"{device.name!r} is not an output device")
-        if not self._busy.acquire(blocking=False):
+        # A stopped clip finishes within one block: wait for it instead of failing,
+        # so an answer can start right after the previous one was interrupted.
+        if not self._busy.acquire(timeout=self._busy_wait_seconds):
             raise RuntimeError("already playing")
         try:
             return self._play(samples, sample_rate, device, volume)

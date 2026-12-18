@@ -25,9 +25,8 @@ from app.services.audio import (
     load_backend,
     select_device,
 )
-from app.services.audio.dsp import SILENCE_FLOOR_DBFS
+from app.services.audio.dsp import SILENCE_FLOOR_DBFS, SILENCE_PEAK_DBFS
 
-SILENCE_PEAK_DBFS = -50.0  # below this, the microphone captured nothing useful
 QUIET_PEAK_DBFS = -30.0  # speech this quiet transcribes poorly
 # More than 0.1% of samples at full scale is audible distortion; isolated peaks are not.
 CLIPPING_RATIO = 0.001

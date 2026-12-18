@@ -6,8 +6,9 @@ externos ou de APIs pagas. Recursos em nuvem serão sempre opcionais.
 
 > **Status: M1 — Primeira Conversa Local, em andamento.** Já funcionam, cada um testado no
 > computador de desenvolvimento: microfone e alto-falante, reconhecimento de fala na GPU, conversa
-> com a IA local (Ollama) e resposta falada (Piper). Faltam o orquestrador, que liga tudo num fluxo
-> só, e a interface. Veja o [roteiro](docs/DEVELOPMENT_ROADMAP.md).
+> com a IA local (Ollama) e resposta falada (Piper). O orquestrador liga tudo num ciclo de voz
+> completo (`jarvis-talk` no terminal, WebSocket para a interface). Falta a interface. Veja o
+> [roteiro](docs/DEVELOPMENT_ROADMAP.md).
 
 ## Como vai funcionar (M1)
 
@@ -41,7 +42,8 @@ Para iniciar o backend (escuta apenas em `127.0.0.1:8765`):
 uv run jarvis
 ```
 
-Em seguida abra <http://127.0.0.1:8765/api/health>.
+Em seguida abra <http://127.0.0.1:8765/api/health>. O servidor carrega microfone, reconhecimento
+de fala, voz e modelo em segundo plano e atende a interface pelo WebSocket `/api/ws`.
 
 ### Testar cada parte
 
@@ -52,6 +54,7 @@ Em seguida abra <http://127.0.0.1:8765/api/health>.
 | `uv run jarvis-chat` | Conversa por texto com a IA local |
 | `uv run jarvis-tts-test` | Voz do Jarvis (Piper) |
 | `uv run jarvis-chat --speak` | Conversa com a resposta falada |
+| `uv run jarvis-talk` | Ciclo completo: fale (Enter para começar e parar), ouça a resposta |
 
 ## Documentação
 
@@ -85,8 +88,10 @@ uv run python scripts/fetch_references.py
 
 ## Segurança e privacidade
 
-O servidor recusa iniciar fora de `127.0.0.1` sem autorização explícita, nenhum áudio bruto é
-guardado por padrão e conteúdo de conversas não vai para os logs. Veja [SECURITY.md](SECURITY.md)
+O servidor recusa iniciar fora de `127.0.0.1` sem autorização explícita e recusa pedidos com
+`Host` desconhecido. O WebSocket só aceita a própria interface e exige um token novo a cada
+inicialização. Nenhum áudio bruto é guardado por padrão e conteúdo de conversas não vai para os
+logs. Veja [SECURITY.md](SECURITY.md)
 e [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
 
 ## Licença

@@ -149,13 +149,38 @@ O raciocínio de modelos que "pensam" não é falado. A exceção é a primeira 
 sempre raciocina, quando o raciocínio chega antes de poder ser reconhecido (veja "Qual modelo
 usar"). Com o modelo padrão, isso não acontece.
 
+## Conversar com o Jarvis por voz (ciclo completo)
+
+```powershell
+uv run jarvis-talk
+```
+
+Na primeira vez, o modelo de fala e a voz são baixados, o que pode levar alguns minutos. Depois,
+a carga leva segundos e mostra o microfone, a saída, o modelo de fala, a voz e o modelo de IA em
+uso.
+
+- **Enter** começa a ouvir (aparece um medidor com o nível real do microfone). Fale e aperte
+  **Enter** de novo para parar. O Jarvis mostra o que entendeu (`Você disse: ...`), escreve e fala
+  a resposta.
+- **Enter enquanto o Jarvis fala** interrompe a resposta e começa a ouvir de novo.
+- Escrever uma pergunta e apertar Enter também funciona.
+- `/cancelar` interrompe, `/limpar` esquece a conversa e `/sair` encerra.
+- A gravação para sozinha depois de 30 s (`JARVIS_MAX_RECORD_SECONDS`).
+
+Se algo não estiver disponível, o Jarvis avisa e segue com o resto: sem microfone, responde o que
+for escrito; sem voz, só escreve; com o Ollama fechado, tenta de novo na próxima pergunta. Para
+escolher o microfone, use o nome exato mostrado por `uv run jarvis-mic-test --list` em
+`JARVIS_AUDIO_INPUT_DEVICE`.
+
 ## Iniciar o Jarvis
 
 ```powershell
 uv run jarvis
 ```
 
-O Jarvis só aceita conexões do próprio computador (`127.0.0.1`). Essa trava é intencional.
+O servidor carrega tudo em segundo plano e atende a interface (passo 6) pelo WebSocket `/api/ws`.
+O Jarvis só aceita conexões do próprio computador (`127.0.0.1`), recusa pedidos endereçados a
+outros nomes e só conversa com a própria interface. Essas travas são intencionais.
 
 ## Privacidade
 

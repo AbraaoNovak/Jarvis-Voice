@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import create_app
 
+TEST_HOSTS = '["127.0.0.1", "localhost", "testserver"]'
+
 
 @pytest.fixture(autouse=True)
 def _isolated_environment(
@@ -18,6 +20,10 @@ def _isolated_environment(
     for key in list(os.environ):
         if key.startswith("JARVIS_"):
             monkeypatch.delenv(key)
+    # Never load real models or devices when an app starts in a test, and accept
+    # the Host header TestClient sends ("testserver").
+    monkeypatch.setenv("JARVIS_ASSISTANT_AUTOLOAD", "false")
+    monkeypatch.setenv("JARVIS_ALLOWED_HOSTS", TEST_HOSTS)
     monkeypatch.chdir(tmp_path_factory.mktemp("cwd"))
 
 

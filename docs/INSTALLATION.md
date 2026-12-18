@@ -116,6 +116,10 @@ notepad .env
 | `stt_cuda`: "faltam cuBLAS/cuDNN" | Bibliotecas CUDA não instaladas | `uv sync` (sem `--no-group cuda`) |
 | `jarvis-stt-test` diz "a GPU falhou; usando CPU" | Driver antigo ou DLL ausente | Atualize o driver NVIDIA e rode `uv sync`; o aviso acima da saída mostra o erro |
 | Download do modelo lento ou travado | Primeira execução baixa de 0,5 a 1,6 GB do Hugging Face | Aguarde; os modelos ficam em `data\models\whisper` |
+| `jarvis-talk` avisa "Microfone 'X' não encontrado; usando o padrão" | Nome diferente do mostrado pelo Windows | Copie o nome exato de `uv run jarvis-mic-test --list` para `JARVIS_AUDIO_INPUT_DEVICE` |
+| `jarvis-talk` diz "Não captei nenhum som" | Microfone mudo ou bloqueado pela privacidade do Windows | Rode `uv run jarvis-mic-test` e siga o diagnóstico |
+| A interface não conecta e o log mostra "origin not allowed" | A interface roda em outro endereço | Adicione o endereço em `JARVIS_ALLOWED_ORIGINS`, por exemplo `["http://localhost:3000"]` |
+| `Invalid host header` (400) | Acesso por um nome que não é `127.0.0.1` nem `localhost` | Use `http://127.0.0.1:8765`; outros nomes só em `JARVIS_ALLOWED_HOSTS`, conscientemente |
 | `Python 3.13 não suportado` | Python do sistema usado | Use sempre `uv run ...`, que usa o 3.12 do projeto |
 | Script bloqueado pela política de execução | Execução de scripts desativada | Os comandos `uv run` não precisam de `.ps1`; não altere a política |
 

@@ -164,3 +164,19 @@ por SHA de commit, e o `GITHUB_TOKEN` só tem permissão de leitura.
   Apache-2.0); data e hora numa mensagem de sistema no meio da conversa (nem todo modelo aceita
   isso; o Gemma, por exemplo, pode descartá-la).
 - **Revisar:** no desktop (16 GB), com um modelo maior, pelo mesmo teste de conversa.
+
+## TD-17 · Canal em tempo real: WebSocket com Host, Origin e token: Aceita
+
+- **Contexto:** a interface precisa receber o estado, o nível do microfone e a resposta em tempo
+  real, e enviar comandos. O servidor só escuta neste computador, mas páginas de qualquer site
+  abertas no navegador conseguem tentar falar com `127.0.0.1`. O login de usuário só chega no M2.
+- **Decisão:** um WebSocket (`/api/ws`) com mensagens JSON validadas por Pydantic. Acesso em
+  camadas: `Host` validado em toda requisição (contra *DNS rebinding*), `Origin` do WebSocket só da
+  própria interface, e um token aleatório gerado a cada inicialização, lido em `GET /api/session`
+  e exigido na primeira mensagem. Sem CORS. O protocolo WebSocket do uvicorn vem do pacote
+  `websockets` (BSD-3-Clause).
+- **Alternativas:** Server-Sent Events mais POST (dois canais, e os comandos POST precisariam da
+  mesma proteção); token na URL do WebSocket (iria para logs e histórico); `uvicorn[standard]`
+  (traz uvloop, httptools, watchfiles e outros sem necessidade); `wsproto` (funciona, mas o
+  `websockets` é o padrão do uvicorn e o mais usado).
+- **Revisar:** no M2, quando houver login, o token de sessão passa a vir da sessão autenticada.

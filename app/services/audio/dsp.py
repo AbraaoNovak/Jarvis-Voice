@@ -11,6 +11,8 @@ import numpy.typing as npt
 Samples = npt.NDArray[np.float32]
 
 SILENCE_FLOOR_DBFS = -100.0
+# A recording whose peak stays below this captured nothing useful (muted or wrong microphone).
+SILENCE_PEAK_DBFS = -50.0
 
 
 @dataclass(frozen=True)

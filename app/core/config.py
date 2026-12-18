@@ -95,8 +95,19 @@ class Settings(BaseSettings):
     )
     tts_speed: float = Field(default=1.0, ge=0.5, le=2.0)
     tts_volume: float = Field(default=1.0, ge=0.0, le=1.0)
-    # Output device by (part of its) name; empty = the system default.
+    # Audio devices by exact name (see 'jarvis-mic-test --list'); empty = system default.
+    audio_input_device: str | None = Field(default=None, max_length=200)
     audio_output_device: str | None = Field(default=None, max_length=200)
+    # Longest push-to-talk recording; listening stops by itself after this.
+    max_record_seconds: float = Field(default=30.0, ge=3.0, le=120.0)
+
+    # Load microphone, speech recognition, voice and language model when the server starts.
+    assistant_autoload: bool = True
+    # Host names the server answers to (DNS rebinding protection). Ports are not part of it.
+    allowed_hosts: list[str] = Field(default=["127.0.0.1", "localhost", "::1"], min_length=1)
+    # Browser origins allowed to open the WebSocket besides the server's own address,
+    # e.g. ["http://localhost:5173"] for the interface's development server.
+    allowed_origins: list[str] = Field(default=[], max_length=20)
 
     @field_validator("stt_model", "llm_model", mode="before")
     @classmethod
@@ -107,7 +118,16 @@ class Settings(BaseSettings):
             raise ValueError("model name must be text")
         return validate_model_name(value)
 
-    @field_validator("audio_output_device", mode="before")
+    @field_validator("allowed_origins")
+    @classmethod
+    def _validate_origins(cls, origins: list[str]) -> list[str]:
+        cleaned = [origin.strip().rstrip("/") for origin in origins]
+        for origin in cleaned:
+            if not re.fullmatch(r"https?://[A-Za-z0-9.\-\[\]:]+", origin):
+                raise ValueError(f"invalid origin {origin!r} (expected e.g. http://localhost:5173)")
+        return cleaned
+
+    @field_validator("audio_input_device", "audio_output_device", mode="before")
     @classmethod
     def _empty_device_means_default(cls, value: object) -> object:
         if isinstance(value, str):
@@ -127,6 +147,14 @@ class Settings(BaseSettings):
     def models_dir(self) -> Path:
         """Downloaded model weights (ignored by Git, like the rest of data/)."""
         return self.data_dir / "models"
+
+    @property
+    def websocket_origins(self) -> frozenset[str]:
+        """Origins allowed to open the WebSocket: the server itself plus the configured ones."""
+        own = {f"http://{host}:{self.port}" for host in ("127.0.0.1", "localhost", "[::1]")}
+        if self.environment == "development":
+            own |= {"http://localhost:5173", "http://127.0.0.1:5173"}  # interface dev server
+        return frozenset(own | set(self.allowed_origins))
 
     @property
     def voices_dir(self) -> Path:

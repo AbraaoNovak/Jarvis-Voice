@@ -8,6 +8,8 @@ requires-python = ">=3.11,<3.13"
 dependencies = [
     "fastapi>=0.115,<1",
     "uvicorn>=0.32,<1",
+    # WebSocket protocol for uvicorn (/api/ws). BSD-3-Clause.
+    "websockets>=14,<18",
     "pydantic>=2.9,<3",
     "pydantic-settings>=2.6,<3",
     "httpx>=0.27,<1",
@@ -29,6 +31,7 @@ jarvis-mic-test = "app.diagnostics.mic_test:main"
 jarvis-stt-test = "app.diagnostics.stt_test:main"
 jarvis-chat = "app.diagnostics.chat:main"
 jarvis-tts-test = "app.diagnostics.tts_test:main"
+jarvis-talk = "app.diagnostics.talk:main"
 
 [dependency-groups]
 # NVIDIA libraries ctranslate2 (faster-whisper) loads at runtime on Windows.

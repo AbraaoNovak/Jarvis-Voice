@@ -60,6 +60,16 @@ Sequência proposta (cada passo testado antes do próximo):
    - [ ] Honestidade sobre o que o Jarvis acessa: ele disse ler arquivos (falso). Instruções
      corrigidas; falta confirmar no notebook
 5. **Orquestrador:** máquina de estados e eventos via WebSocket.
+   - [x] Máquina de estados (`carregando → pronto → ouvindo → transcrevendo → pensando → falando`),
+     comandos serializados, interrupção ao falar por cima (*barge-in*), limite de gravação, e
+     funcionamento parcial (sem microfone, responde por texto; sem voz, só escreve; sem Ollama,
+     tenta de novo na próxima pergunta). Testada com fakes
+   - [x] WebSocket `/api/ws` com `Host` e `Origin` validados, token por inicialização, limites de
+     tamanho, de conexões e de comandos inválidos; testado também no servidor real (uvicorn)
+   - [x] `jarvis-talk`: o ciclo completo no terminal
+   - [x] Motores reais juntos no ambiente de desenvolvimento: a pergunta falada pelo Piper foi
+     transcrita pelo Whisper e respondida e falada pelo orquestrador
+   - [ ] `jarvis-talk` no notebook (microfone, fala e interrupção reais)
 6. **Interface React:** painel (status do assistente, microfone, dispositivos, modelo, GPU, conversa,
    controle de voz, atividade) com tema escuro próprio.
 7. **Avaliação do Kokoro** como segundo TTS (teste de audição).

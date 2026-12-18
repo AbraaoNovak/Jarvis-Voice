@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import threading
+import time
+
 import numpy as np
 import pytest
 
@@ -169,3 +172,35 @@ def test_recording_reports_clipping() -> None:
     recorder = Recorder(backend, device(backend, DeviceKind.INPUT))
     recorder.start()
     assert recorder.stop().clipped_ratio > 0.3
+
+
+def _play_in_background(player: Player, backend: FakeBackend) -> threading.Thread:
+    started = threading.Event()
+    backend.before_output_block = lambda index: (started.set(), time.sleep(0.005))  # type: ignore[func-returns-value]
+    thread = threading.Thread(
+        target=player.play,
+        args=(sine(440, 16000, 2.0), 16000, device(backend, DeviceKind.OUTPUT)),
+    )
+    thread.start()
+    assert started.wait(2)
+    return thread
+
+
+def test_next_clip_waits_for_an_interrupted_one() -> None:
+    backend = FakeBackend()
+    player = Player(backend)
+    first = _play_in_background(player, backend)
+    player.stop()  # e.g. barge-in; the first clip ends within one block
+    backend.before_output_block = None
+    assert player.play(sine(440, 16000, 0.1), 16000, device(backend, DeviceKind.OUTPUT))
+    first.join(2)
+
+
+def test_busy_player_gives_up_after_waiting() -> None:
+    backend = FakeBackend()
+    player = Player(backend, busy_wait_seconds=0.02)
+    first = _play_in_background(player, backend)
+    with pytest.raises(RuntimeError, match="already playing"):
+        player.play(sine(440, 16000, 0.1), 16000, device(backend, DeviceKind.OUTPUT))
+    player.stop()
+    first.join(2)

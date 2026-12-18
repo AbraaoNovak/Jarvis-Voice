@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -92,6 +92,6 @@ class ChatModel(Protocol):
         """Load the model into memory so the first answer is fast. Returns seconds taken."""
         ...
 
-    def stream_chat(self, messages: Sequence[ChatMessage]) -> AsyncIterator[ChatEvent]:
+    def stream_chat(self, messages: Sequence[ChatMessage]) -> AsyncGenerator[ChatEvent]:
         """Stream the answer. Raises ``AiError`` subclasses on failure."""
         ...

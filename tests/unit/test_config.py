@@ -89,3 +89,38 @@ def test_empty_output_device_means_system_default(monkeypatch: pytest.MonkeyPatc
     assert Settings().audio_output_device is None
     monkeypatch.setenv("JARVIS_AUDIO_OUTPUT_DEVICE", " Alto-falantes ")
     assert Settings().audio_output_device == "Alto-falantes"
+
+
+def test_assistant_and_network_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("JARVIS_ASSISTANT_AUTOLOAD")  # the test suite turns it off
+    monkeypatch.delenv("JARVIS_ALLOWED_HOSTS")
+    settings = Settings()
+    assert settings.assistant_autoload
+    assert settings.allowed_hosts == ["127.0.0.1", "localhost", "::1"]
+    assert settings.max_record_seconds == 30.0
+    assert settings.audio_input_device is None
+
+
+def test_websocket_origins_are_the_server_itself_plus_configured() -> None:
+    settings = Settings(environment="production", allowed_origins=["http://jarvis.local:3000/"])
+    assert settings.websocket_origins == {
+        "http://127.0.0.1:8765",
+        "http://localhost:8765",
+        "http://[::1]:8765",
+        "http://jarvis.local:3000",
+    }
+    assert "http://localhost:5173" in Settings(environment="development").websocket_origins
+
+
+@pytest.mark.parametrize(
+    "origin", ["*", "null", "evil.example", "javascript:alert(1)", "http://a b", "ftp://x"]
+)
+def test_invalid_origins_are_rejected(origin: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(allowed_origins=[origin])
+
+
+@pytest.mark.parametrize("seconds", [1.0, 500.0])
+def test_record_limit_is_bounded(seconds: float) -> None:
+    with pytest.raises(ValidationError):
+        Settings(max_record_seconds=seconds)

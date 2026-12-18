@@ -21,9 +21,9 @@
 │                                                                          │  │
 │  ┌───────────────────────── Backend FastAPI (127.0.0.1) ──────────────────▼┐ │
 │  │ api/        rotas finas: validação, auth, serialização                   │ │
-│  │ core/       config · logging · middleware · erros · event bus            │ │
+│  │ core/       config · logging · middleware (Host, headers, request ID)    │ │
 │  │ services/                                                                 │ │
-│  │   voice/    orquestrador do pipeline (máquina de estados)                │ │
+│  │   assistant/ orquestrador (máquina de estados) · eventos · event bus     │ │
 │  │   audio/    fontes (microfone local, satélite) · reprodução · níveis     │ │
 │  │   stt/      Protocol SpeechToText  → FasterWhisper                       │ │
 │  │   tts/      Protocol TextToSpeech  → Piper · Kokoro                      │ │
@@ -43,13 +43,28 @@
 
 ## 3. Pipeline de voz (M1)
 
-Máquina de estados do orquestrador. Cada transição gera um evento enviado pelo WebSocket:
+Máquina de estados do orquestrador (`app/services/assistant/orchestrator.py`). Cada transição
+gera um evento, entregue a todos os clientes (WebSocket da interface, `jarvis-talk`):
 
 ```
-IDLE ──(segurar botão)──▶ LISTENING ──(soltar)──▶ TRANSCRIBING ──▶ THINKING ──▶ SPEAKING ──▶ IDLE
-  ▲                           │                        │               │            │
-  └──────────── erro / cancelar / "parar" ─────────────┴───────────────┴────────────┘
+LOADING ─▶ IDLE ─start_listening─▶ LISTENING ─stop_listening─▶ TRANSCRIBING ─▶ THINKING ─▶ SPEAKING ─▶ IDLE
+ │           ▲      (ou o limite de gravação)                                    ▲
+ ▼           └── erro · cancel · clear · fala vazia                ask (texto) ──┘
+UNAVAILABLE      start_listening durante uma resposta: interrompe e volta a ouvir (barge-in)
 ```
+
+- **Um comando por vez.** Os comandos passam por uma trava, então dois clientes nunca abrem duas
+  gravações. A parte lenta de uma resposta (transcrever, gerar, falar) roda numa tarefa à parte,
+  o "turno", que qualquer comando novo interrompe na hora: a voz para no mesmo bloco de áudio, e
+  a conexão com o Ollama é fechada, o que para a geração.
+- **Resposta interrompida não é lembrada.** Ela termina com `answer` marcado `interrupted: true` e
+  fica fora do histórico.
+- **Funciona pela metade em vez de não funcionar.** Microfone com reconhecimento, voz e modelo
+  carregam em paralelo e independentes (`components.py`). Sem microfone, o Jarvis responde
+  perguntas escritas; sem voz, só escreve; com o Ollama fechado, avisa e tenta de novo na próxima
+  pergunta. Os motivos chegam no evento `ready`, em `warnings`.
+- **Gravação sem fala não chega ao modelo:** silêncio total (microfone mudo), menos de 0,3 s ou
+  transcrição vazia viram um erro `no_speech` com uma dica.
 
 - **Captura:** o backend abre o microfone escolhido com `sounddevice` na taxa nativa, converte para
   mono e reamostra para 16 kHz em `float32`. Os níveis RMS e de pico (~20 por segundo) vão para a
@@ -76,8 +91,54 @@ IDLE ──(segurar botão)──▶ LISTENING ──(soltar)──▶ TRANSCRIB
   frases). A primeira fala sai logo depois da primeira frase, e não da resposta inteira. Antes de
   falar, o texto perde links, markdown e emojis. O Piper roda na CPU, cerca de 30 vezes mais
   rápido que a fala, e deixa a VRAM para o STT e o LLM.
-- **Interrupção:** "parar" cancela as tarefas assíncronas em andamento (LLM e TTS) e esvazia a fila
-  de reprodução.
+- **Interrupção:** `cancel`, uma pergunta nova ou falar por cima cancelam o turno (LLM e TTS),
+  param a reprodução e descartam as frases na fila.
+
+### Protocolo do WebSocket `/api/ws`
+
+Mensagens JSON com um campo `type`. Os comandos são validados com rigor (campos extras, tipos
+errados e tipos desconhecidos são recusados, sem ecoar o conteúdo).
+
+| Do cliente | Campos | Efeito |
+|---|---|---|
+| `hello` | `token` | Primeira mensagem, obrigatória em até 5 s |
+| `start_listening` / `stop_listening` | | Grava / para e responde |
+| `ask` | `text` (1 a 2000 caracteres) | Pergunta escrita |
+| `cancel` | | Interrompe o que estiver em andamento |
+| `clear` | | Esquece a conversa |
+
+| Do Jarvis | Campos |
+|---|---|
+| `state` | `state`: `loading`, `idle`, `listening`, `transcribing`, `thinking`, `speaking`, `unavailable` |
+| `ready` | `voice_input`, `voice_output`, `model`, dispositivos, modelo de fala, voz, `warnings` |
+| `level` | `rms_dbfs`, `peak_dbfs` do microfone real, cerca de 20 por segundo, só ouvindo |
+| `question` | `text`, `source` (`voice` ou `text`) |
+| `answer_delta` | `text`: pedaço da resposta enquanto é gerada |
+| `answer` | `text` (vale sobre os pedaços), tempos, `interrupted` |
+| `error` | `code` (`audio`, `stt`, `ai`, `tts`, `no_speech`, `not_ready`, `invalid`, `internal`), `message` em português |
+| `cleared` | |
+
+Ao conectar, o cliente recebe o estado atual (`state`, `ready` e o motivo de indisponibilidade, se
+houver). Cada cliente tem uma fila própria e limitada: um cliente lento perde só níveis do
+microfone; se fosse perder outro evento, a conexão é fechada (código 1013) para ele reconectar e
+receber o estado de novo.
+
+### Quem pode falar com o Jarvis
+
+O servidor escuta só neste computador, mas qualquer página aberta no navegador pode tentar
+alcançá-lo. São quatro barreiras, em ordem:
+
+1. **`Host`** (`HostValidationMiddleware`, em HTTP e WebSocket): só `127.0.0.1`, `localhost`, `::1`
+   e o endereço configurado. Bloqueia *DNS rebinding*, em que um domínio de ataque passa a apontar
+   para `127.0.0.1`.
+2. **`Origin`:** o navegador sempre o envia num WebSocket. Só a própria interface é aceita
+   (`http://127.0.0.1:8765`, `http://localhost:8765`, o servidor do Vite em desenvolvimento e
+   `JARVIS_ALLOWED_ORIGINS`). Programas locais não enviam `Origin` e seguem para o passo 3.
+3. **Token de sessão:** aleatório (256 bits) a cada inicialização, lido em `GET /api/session` e
+   comparado em tempo constante. Outros sites não conseguem ler essa resposta (não há CORS), e a
+   rota recusa pedidos marcados como de outro site.
+4. **Limites:** quadros de até 64 KiB no uvicorn e mensagens de até 8 mil caracteres no Jarvis
+   (fecha com 1009), 4 conexões (1013), 10 comandos inválidos (1008).
 
 ### Por que o microfone é capturado no backend, e não no navegador
 
@@ -111,9 +172,10 @@ app/
   main.py              fábrica create_app() e entry point `jarvis`
   core/config.py       Settings (pydantic-settings, prefixo JARVIS_), trava de exposição de rede
   core/logging_config.py  logs JSON/console com correlation ID (só stdlib)
-  core/middleware.py   ASGI puro: X-Request-ID, headers de segurança, latência
+  core/middleware.py   ASGI puro: validação do Host, X-Request-ID, headers de segurança, latência
   api/health.py        GET /api/health
   api/audio.py         GET /api/audio/devices
+  api/assistant.py     GET /api/session e WebSocket /api/ws (Origin, token, limites)
   services/audio/      backend.py   único módulo que usa sounddevice (PortAudio)
                        devices.py   listagem (WASAPI no Windows) e escolha por nome
                        capture.py   push-to-talk em memória, saída 16 kHz mono float32
@@ -133,8 +195,12 @@ app/
                        sentences.py       divide o texto em frases enquanto chega; limpa para fala
                        speaker.py         sintetiza a próxima frase enquanto a atual toca; parar
   services/audio/wav.py                   grava WAV só quando o usuário pede
+  services/assistant/  orchestrator.py    máquina de estados, turnos, interrupção
+                       components.py      carrega microfone+STT, voz e LLM em paralelo, sem falhar tudo
+                       events.py          eventos e comandos (Pydantic, uniões discriminadas)
+                       bus.py             entrega eventos a cada cliente, com fila limitada
   diagnostics/         `jarvis-doctor`, `jarvis-mic-test`, `jarvis-stt-test`, `jarvis-chat`,
-                       `jarvis-tts-test`
+                       `jarvis-tts-test`, `jarvis-talk`
 tests/unit, tests/integration
 scripts/fetch_references.py   baixa as referências nos commits auditados
 references/manifest.toml      lista auditada de repositórios de referência

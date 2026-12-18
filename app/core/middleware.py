@@ -1,4 +1,4 @@
-"""Pure ASGI middleware: correlation IDs, request timing and security headers.
+"""Pure ASGI middleware: Host validation, correlation IDs, timing and security headers.
 
 Pure ASGI (instead of ``BaseHTTPMiddleware``) keeps streaming responses and
 WebSockets working, which the voice pipeline will rely on.
@@ -10,8 +10,10 @@ import logging
 import re
 import time
 import uuid
+from collections.abc import Iterable
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.logging_config import correlation_id_var
@@ -81,3 +83,42 @@ class RequestContextMiddleware:
                     },
                 )
             correlation_id_var.reset(token)
+
+
+def host_name(header: str) -> str:
+    """The host part of a Host header, lowercased: "[::1]:8765" -> "::1"."""
+    value = header.strip().lower()
+    if value.startswith("["):
+        end = value.find("]")
+        return value[1:end] if end > 0 else ""
+    if value.count(":") == 1:
+        return value.split(":", 1)[0]
+    return value
+
+
+class HostValidationMiddleware:
+    """Reject requests whose Host header is not one of ours (DNS rebinding protection).
+
+    A malicious site can point its own domain at 127.0.0.1; the browser then
+    sends that domain in the Host header, which this check refuses. Applies to
+    HTTP and WebSocket alike.
+    """
+
+    def __init__(self, app: ASGIApp, allowed_hosts: Iterable[str]) -> None:
+        self.app = app
+        self.allowed_hosts = frozenset(host_name(host) for host in allowed_hosts)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        host = host_name(Headers(scope=scope).get("host", ""))
+        if host in self.allowed_hosts:
+            await self.app(scope, receive, send)
+            return
+        logger.warning("request with unexpected Host header rejected")
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        response = PlainTextResponse("Invalid host header", status_code=400)
+        await response(scope, receive, send)

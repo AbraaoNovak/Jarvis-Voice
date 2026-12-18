@@ -27,6 +27,7 @@ Versões exatas no `uv.lock`.
 | fastapi | MIT | Framework web |
 | starlette | BSD-3-Clause | Base ASGI do FastAPI (middlewares) |
 | uvicorn | BSD-3-Clause | Servidor ASGI |
+| websockets | BSD-3-Clause | Protocolo WebSocket do uvicorn (`/api/ws`) |
 | pydantic, pydantic-settings | MIT | Validação e configuração |
 | httpx | BSD-3-Clause | Cliente HTTP (Ollama) |
 | numpy | BSD-3-Clause | Processamento de áudio |

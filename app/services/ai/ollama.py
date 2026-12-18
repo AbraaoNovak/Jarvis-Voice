@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncGenerator, Iterator, Sequence
 from contextlib import contextmanager
 from types import TracebackType
 from typing import Any
@@ -167,7 +167,7 @@ class OllamaChat:
         logger.info("chat model loaded", extra={"model": model, "load_s": round(elapsed, 3)})
         return elapsed
 
-    async def stream_chat(self, messages: Sequence[ChatMessage]) -> AsyncIterator[ChatEvent]:
+    async def stream_chat(self, messages: Sequence[ChatMessage]) -> AsyncGenerator[ChatEvent]:
         if not messages:
             raise ValueError("at least one message is required")
         model = await self.resolve_model()
@@ -188,7 +188,7 @@ class OllamaChat:
             async for event in self._stream(payload, model):
                 yield event
 
-    async def _stream(self, payload: dict[str, Any], model: str) -> AsyncIterator[ChatEvent]:
+    async def _stream(self, payload: dict[str, Any], model: str) -> AsyncGenerator[ChatEvent]:
         started = time.perf_counter()
         first_token: float | None = None
         thought = False

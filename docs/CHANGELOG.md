@@ -49,6 +49,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Saída de áudio configurável por nome (`JARVIS_AUDIO_OUTPUT_DEVICE`).
 - Dependência: `piper-tts` (GPL-3.0; ver TD-05 e TD-12).
 
+### Adicionado (orquestrador)
+
+- M1, passo 5: serviço `app/services/assistant` com a máquina de estados do assistente (ouvir,
+  transcrever, pensar, falar), comandos serializados, interrupção ao falar por cima, limite de
+  gravação e eventos para todos os clientes. Carrega microfone com reconhecimento, voz e modelo em
+  paralelo e funciona pela metade quando uma parte falta.
+- WebSocket `/api/ws` e `GET /api/session`, com `Host` e `Origin` validados, token por
+  inicialização, comandos validados sem eco e limites de tamanho, conexões e erros.
+- `jarvis-talk`: conversa por voz no terminal (Enter para falar e para parar, Enter durante a
+  resposta para interromper), com medidor do microfone real.
+- Configurações `JARVIS_AUDIO_INPUT_DEVICE`, `JARVIS_MAX_RECORD_SECONDS`,
+  `JARVIS_ASSISTANT_AUTOLOAD`, `JARVIS_ALLOWED_HOSTS` e `JARVIS_ALLOWED_ORIGINS`.
+- Dependência: `websockets` (BSD-3-Clause), sem a qual o uvicorn recusava conexões WebSocket.
+
 ### Alterado (LLM)
 
 - Modelo padrão fixo: `qwen3:4b-instruct-2507-q4_K_M`, validado no notebook. Antes, sem configuração, o Jarvis usava o
@@ -59,6 +73,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - `jarvis-chat` mostra quanto tempo o modelo levou para ler o pedido.
 
 ### Corrigido
+
+- Uma fala nova logo depois de uma interrompida podia falhar com "already playing", porque a
+  anterior ainda liberava o dispositivo. Agora a nova espera até 1 s pela anterior, que termina
+  em um bloco de áudio.
 
 - O Jarvis dizia conseguir ler arquivos, pastas e mensagens, o que é falso. A regra de acesso era
   uma linha genérica no meio das regras de estilo. Agora as instruções trazem uma lista fechada do
