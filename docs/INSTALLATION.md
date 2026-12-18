@@ -146,6 +146,8 @@ notepad .env
 | A interface não conecta e o log mostra "origin not allowed" | A interface roda em outro endereço | Adicione o endereço em `JARVIS_ALLOWED_ORIGINS`, por exemplo `["http://localhost:3000"]` |
 | `Invalid host header` (400) | Acesso por um nome que não é `127.0.0.1` nem `localhost` | Use `http://127.0.0.1:8765`; outros nomes só em `JARVIS_ALLOWED_HOSTS`, conscientemente |
 | http://127.0.0.1:8765 mostra "A interface do Jarvis ainda não foi compilada" | `frontend\dist` não existe | Compile a interface (seção 2) e reinicie o `uv run jarvis` |
+| `npm : The term 'npm' is not recognized` | Node.js não instalado, ou o PowerShell foi aberto antes da instalação | Instale o Node.js LTS (seção 1), **feche e reabra** o PowerShell e confira com `node --version` |
+| `npm.ps1 cannot be loaded because running scripts is disabled` | Política de execução do PowerShell bloqueia scripts | Use `npm.cmd` no lugar de `npm` (ex.: `npm.cmd ci`), sem mudar a política do sistema |
 | `npm ci` falha com `EBADENGINE` | Node.js antigo | Instale o Node.js LTS (22.22 ou mais novo) |
 | A interface mostra "Desconectado" o tempo todo | O `uv run jarvis` não está rodando, ou foi aberta em outro endereço | Inicie o Jarvis e use exatamente http://127.0.0.1:8765 |
 | `Python 3.13 não suportado` | Python do sistema usado | Use sempre `uv run ...`, que usa o 3.12 do projeto |
