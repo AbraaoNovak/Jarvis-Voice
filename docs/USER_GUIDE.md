@@ -108,6 +108,47 @@ na conversa nem será falado. Na primeira resposta de um modelo assim, o racioc�
 antes de ser reconhecido; o Jarvis então mostra a resposta limpa logo abaixo e, a partir da
 segunda, já separa sozinho.
 
+## Testar a voz
+
+```powershell
+uv run jarvis-tts-test
+```
+
+Na primeira vez, a voz é baixada (cerca de 60 MB, para `data/models/piper`). O Jarvis mostra a
+voz em uso, a licença declarada por ela, quanto tempo levou para sintetizar e toca a fala.
+
+Para comparar as vozes em português e escolher a que soa melhor para você:
+
+```powershell
+uv run jarvis-tts-test --voice pt_BR-cadu-medium
+```
+
+```powershell
+uv run jarvis-tts-test --voice pt_BR-faber-medium
+```
+
+```powershell
+uv run jarvis-tts-test --voice pt_BR-jeff-medium
+```
+
+Outras opções: `--text "sua frase"`, `--speed 1.2` (20% mais rápido), `--output "nome da saída"`
+e `--save fala.wav` (o áudio só é salvo com essa opção). Para fixar a voz escolhida, defina
+`JARVIS_TTS_VOICE` no `.env`.
+
+## Conversar por voz (resposta falada)
+
+```powershell
+uv run jarvis-chat --speak
+```
+
+É o mesmo `jarvis-chat`, mas cada frase da resposta é falada assim que fica pronta, enquanto o
+resto ainda está sendo gerado. Embaixo da resposta aparece `[voz: primeira fala em X s ...]`.
+Ctrl+C interrompe a fala e encerra.
+
+O raciocínio de modelos que "pensam" não é falado. A exceção é a primeira resposta de um modelo que
+sempre raciocina, quando o raciocínio chega antes de poder ser reconhecido (veja "Qual modelo
+usar"). Com o modelo padrão, isso não acontece.
+
 ## Iniciar o Jarvis
 
 ```powershell

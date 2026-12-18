@@ -13,7 +13,6 @@ import dataclasses
 import gc
 import os
 import sys
-import wave
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +22,7 @@ from app.core.config import get_settings_or_exit
 from app.core.logging_config import configure_logging
 from app.diagnostics.mic_test import diagnose, record_with_meter
 from app.services.audio import AudioError, DeviceKind, list_devices, load_backend, select_device
+from app.services.audio.wav import write_wav
 from app.services.stt import (
     STT_SAMPLE_RATE,
     SttEngineInfo,
@@ -37,12 +37,7 @@ MAX_FILE_SECONDS = 120
 
 def save_wav(path: Path, samples: npt.NDArray[np.float32]) -> None:
     """16-bit mono WAV at 16 kHz (only when the user asks with --save)."""
-    pcm = (np.clip(samples, -1.0, 1.0) * 32767).astype("<i2")
-    with wave.open(str(path), "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(2)
-        wav.setframerate(STT_SAMPLE_RATE)
-        wav.writeframes(pcm.tobytes())
+    write_wav(path, samples, STT_SAMPLE_RATE)
 
 
 def load_audio_file(path: Path) -> npt.NDArray[np.float32]:

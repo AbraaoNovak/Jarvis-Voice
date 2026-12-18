@@ -16,6 +16,8 @@ from app.services.ai import (
     TextDelta,
     ThinkingDelta,
 )
+from app.services.tts import Speaker
+from tests.fakes.tts import DEVICE, FakePlayer, FakeTts
 
 
 class FakeLlm:
@@ -162,3 +164,32 @@ def test_reasoning_hint_is_shown_once_per_session(capsys: pytest.CaptureFixture[
     asyncio.run(session.ask("Oi"))
     asyncio.run(session.ask("Oi de novo"))
     assert capsys.readouterr().err.count("raciocina antes de responder") == 1
+
+
+def test_speak_mode_prints_and_speaks_the_same_answer(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    tts, player = FakeTts(), FakePlayer()
+    events: list[ChatEvent] = [
+        ThinkingDelta("hmm"),
+        TextDelta("Olá, Abraão! "),
+        TextDelta("Tudo bem?"),
+        ChatCompleted(ChatStats("fake:1b", 0.2, 1.0, 5, 10), "Olá, Abraão! Tudo bem?"),
+    ]
+    speaker = Speaker(tts, player, DEVICE)  # type: ignore[arg-type]
+    session = chat.ChatSession(FakeLlm(events), speaker=speaker)
+    assert asyncio.run(session.ask("Oi"))
+    assert tts.texts == ["Olá, Abraão!", "Tudo bem?"]  # reasoning is never spoken
+    output = capsys.readouterr().out
+    assert "Jarvis: (pensando…) Olá, Abraão! Tudo bem?" in output
+    assert "[voz: primeira fala em" in output
+
+
+def test_voice_failure_is_reported_and_turn_not_recorded(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    speaker = Speaker(FakeTts(fail_on="Olá"), FakePlayer(), DEVICE)  # type: ignore[arg-type]
+    session = chat.ChatSession(FakeLlm(), speaker=speaker)
+    assert not asyncio.run(session.ask("Oi"))
+    assert len(session.conversation) == 0
+    assert "voz quebrada" in capsys.readouterr().err

@@ -68,6 +68,7 @@ Exemplo de saída esperada:
 [ OK ]   nvidia_gpu     NVIDIA GeForce RTX 5060 Ti, 16311 MiB, driver ..., compute capability 12.0.
 [ OK ]   stt_cuda       CUDA disponível para o STT (1 GPU). Teste com 'jarvis-stt-test'.
 [ OK ]   audio_devices  2 entrada(s), 1 saída(s). Teste com 'jarvis-mic-test'.
+[ OK ]   tts_voice      Voz pt_BR-cadu-medium instalada. Teste com 'jarvis-tts-test'.
 [ OK ]   ollama         Ollama x.y.z, N modelo(s); em uso: qwen3:4b (automático). Teste com 'jarvis-chat'.
 ```
 
@@ -107,6 +108,9 @@ notepad .env
 | `ollama` com aviso | Ollama fechado | Abra o app Ollama ou rode `ollama serve` |
 | `ollama` sem modelos | Nenhum modelo baixado | `ollama pull qwen3:4b-instruct-2507-q4_K_M` (veja "Qual modelo usar" no guia do usuário) |
 | `ollama` com erro "modelo não instalado" | O modelo padrão, ou o de `JARVIS_LLM_MODEL`, não foi baixado | Rode o `ollama pull` indicado |
+| `tts_voice` com aviso "ainda não baixada" | Normal antes do primeiro uso | Rode `uv run jarvis-tts-test`, que baixa e testa a voz |
+| `jarvis-tts-test` diz "Não foi possível baixar a voz" | Sem internet, ou nome de voz errado | Confira a conexão e o nome (`pt_BR-cadu-medium`) |
+| A voz sai cortada ou com chiado | Arquivo da voz corrompido | Apague a pasta da voz em `data/models/piper` e rode o teste de novo |
 | `jarvis-chat` mostra `(pensando…)` e demora dezenas de segundos | O modelo sempre raciocina | Use um modelo sem raciocínio obrigatório (veja "Qual modelo usar" no guia do usuário) |
 | `jarvis-chat` diz que o Ollama demorou demais | Primeira carga do modelo ou VRAM cheia | Tente de novo; se repetir, use um modelo menor |
 | `stt_cuda`: "faltam cuBLAS/cuDNN" | Bibliotecas CUDA não instaladas | `uv sync` (sem `--no-group cuda`) |

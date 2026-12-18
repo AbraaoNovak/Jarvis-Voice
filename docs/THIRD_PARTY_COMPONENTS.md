@@ -34,8 +34,10 @@ Versões exatas no `uv.lock`.
 | faster-whisper | MIT | Reconhecimento de fala; inclui o Silero VAD v6 (MIT) |
 | ctranslate2 | MIT | Motor de inferência do faster-whisper |
 | av (PyAV) | BSD-3-Clause | Leitura de arquivos de áudio; os wheels incluem o FFmpeg (LGPL) |
-| onnxruntime | MIT | Executa o VAD |
-| huggingface-hub | Apache-2.0 | Download dos modelos Whisper |
+| onnxruntime | MIT | Executa o VAD e as vozes Piper |
+| huggingface-hub | Apache-2.0 | Download dos modelos Whisper e das vozes Piper |
+| piper-tts | **GPL-3.0-or-later** | Síntese de voz; o wheel inclui o espeak-ng (GPL-3.0) e seus dados. Importado só por `app/services/tts/piper_engine.py` (ver TD-05 e TD-12) |
+| pathvalidate | MIT | Dependência do piper-tts |
 | nvidia-cublas-cu12, nvidia-cudnn-cu12 *(grupo cuda, Windows)* | **NVIDIA Software License** (proprietária) | Bibliotecas CUDA baixadas pelo `uv` na máquina do usuário; não são redistribuídas pelo Jarvis |
 | pytest *(dev)* | MIT | Testes |
 | ruff *(dev)* | MIT | Lint e formatação |
@@ -45,7 +47,6 @@ Versões exatas no `uv.lock`.
 
 | Pacote | Licença | Marco | Observação |
 |---|---|---|---|
-| piper-tts | **GPL-3.0** | M1 | Ver TD-05/TD-12; licença de cada voz no MODEL_CARD |
 | kokoro | Apache-2.0 | M1 (avaliação) | Puxa torch (BSD) e transformers (Apache-2.0) |
 | openwakeword | Apache-2.0 | M4 | Modelos CC BY-NC-SA 4.0 (não comercial) |
 | sqlalchemy, alembic | MIT | M2 | |
@@ -56,7 +57,14 @@ Versões exatas no `uv.lock`.
 | Modelo | Licença | Marco |
 |---|---|---|
 | Whisper (OpenAI), convertido pela SYSTRAN | MIT | M1 |
-| Vozes Piper pt_BR (faber, cadu, jeff, edresson) | Por voz, ver MODEL_CARD | M1 |
+| Voz Piper `pt_BR-cadu-medium` (**padrão**) | Dados CC0; modelo-base `rdh` CC0 | M1 |
+| Voz Piper `pt_BR-faber-medium` | Dados CC0; modelo-base treinado com o Hi-Fi TTS (leitora 92) | M1 |
+| Voz Piper `pt_BR-jeff-medium` | Dados CC0; modelo-base `rdh` CC0 | M1 |
+| Voz Piper `pt_BR-edresson-low` | Dados CC BY 4.0 (TTS-Portuguese-Corpus); 16 kHz, não testada | — |
+
+As vozes vêm de https://huggingface.co/rhasspy/piper-voices (repositório declarado MIT), fixadas no
+commit `890beba2eedb4aa016bdea94cd4f8b0b47dfd359`. As licenças acima foram lidas no `MODEL_CARD` de cada voz nesse commit, em
+2026-12-18. O `jarvis-tts-test` mostra a licença declarada de cada voz que baixa.
 | LLMs do Ollama | Por modelo (Qwen3: Apache-2.0; Llama: licença própria da Meta; Gemma: termos do Google). Nenhum peso fica no repositório: o Ollama baixa e guarda | M1, fixar ao escolher o padrão |
 | openWakeWord "hey jarvis" | CC BY-NC-SA 4.0 | M4 |
 

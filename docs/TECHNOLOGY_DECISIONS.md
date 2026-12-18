@@ -43,11 +43,23 @@ Cada decisão traz as alternativas, o motivo e quando revisitá-la. Status: **Ac
 - **Regra:** o modelo é escolhido entre os instalados (`/api/tags`), nunca fixado no código.
 - **Integração:** API nativa `/api/chat` via `httpx` assíncrono, sem SDK extra.
 
-## TD-05 · TTS: Proposta
+## TD-05 · TTS: Aceita (Piper); Kokoro em avaliação
 
 - **Decisão:** interface `TextToSpeech`. **O Piper é o padrão do M1** (leve, tempo real na CPU,
   4 vozes pt-BR). O **Kokoro** entra como segundo provedor, e a escolha final sai de um teste de
   audição em pt-BR.
+- **Medido:** `piper-tts` 1.9.2 sintetiza a fala cerca de 30 vezes mais rápido que o tempo real na
+  CPU (fator 0,03); cada voz carrega em cerca de 3,5 s. Com a resposta do LLM chegando aos poucos,
+  a primeira frase começa a tocar antes de a resposta terminar.
+- **Voz padrão: `pt_BR-cadu-medium`.** As vozes foram transcritas de volta pelo Whisper `small`
+  em 6 frases (70 palavras). Faber e cadu empataram (erros reais de pronúncia: 2 a 3 palavras,
+  quase todo o resto é número escrito por extenso contra algarismos); jeff foi a pior. O desempate
+  é a licença: cadu é CC0 de ponta a ponta (dados e modelo-base), enquanto o modelo-base da faber
+  foi treinado com outro conjunto de dados. A escolha final fica para o teste de audição.
+- **Vozes fixadas por commit** (`JARVIS_TTS_VOICE_REVISION`), não pela branch `main`, para a voz
+  e a licença não mudarem sem aviso. O nome da voz é validado antes de virar caminho ou URL.
+- **Isolamento:** só `app/services/tts/piper_engine.py` importa o `piper_tts`. Trocar de motor,
+  ou mover o Piper para um processo separado, não mexe no resto.
 - **Por que não o Kokoro primeiro:** depende de PyTorch e transformers (vários GB; no Blackwell exige
   build CUDA 12.8). O Piper tira esse risco do caminho crítico do M1.
 - **Licença:** o Piper atual é GPL-3.0. Ele é declarado como dependência e não é copiado. Se o
@@ -100,6 +112,18 @@ licença é decisão do proprietário. Opções:
 | MIT | A mais simples e permissiva | Sem cláusula de patentes |
 | GPL-3.0 | Alinhada ao Piper; mantém derivados abertos | Restringe quem reutiliza |
 | Nenhuma | Controle total | Ninguém pode legalmente reutilizar ou contribuir |
+
+**Fato novo (passo 4 do M1):** o Piper é GPL-3.0 e traz o espeak-ng (também GPL-3.0), que
+converte texto em fonemas. O Kokoro usa o mesmo espeak-ng para português. Ou seja, quase todo
+caminho para uma boa voz local em pt-BR passa por GPL. Para uso pessoal, isso não muda nada. Para
+**distribuir** o Jarvis com a voz, há dois caminhos:
+
+1. Licenciar o Jarvis como **GPL-3.0**: mais simples, e compatível com tudo o que está planejado.
+2. Manter **Apache-2.0** e rodar o Piper num **processo separado** (conversando por pipe ou
+   socket, como faz o Wyoming no M7). O isolamento em `piper_engine.py` deixa essa mudança
+   pequena.
+
+Isto não é parecer jurídico; a decisão continua sendo do proprietário.
 
 ## TD-13 · Integração com o Echo Dot por protocolos padrão: Proposta (M7)
 

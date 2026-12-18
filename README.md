@@ -4,9 +4,10 @@ Assistente de voz pessoal, **local primeiro**, modular e seguro. Roda inteiramen
 computador Windows — microfone, alto-falantes, CPU e GPU — sem depender da Amazon, de servidores
 externos ou de APIs pagas. Recursos em nuvem serão sempre opcionais.
 
-> **Status: M0 — Pesquisa e Fundação concluída.** Ainda não há conversa por voz; ela chega no
-> M1. Hoje o projeto tem a arquitetura documentada, o esqueleto do backend (FastAPI), um
-> diagnóstico de ambiente e testes automatizados. Veja o [roteiro](docs/DEVELOPMENT_ROADMAP.md).
+> **Status: M1 — Primeira Conversa Local, em andamento.** Já funcionam, cada um testado no
+> computador de desenvolvimento: microfone e alto-falante, reconhecimento de fala na GPU, conversa
+> com a IA local (Ollama) e resposta falada (Piper). Faltam o orquestrador, que liga tudo num fluxo
+> só, e a interface. Veja o [roteiro](docs/DEVELOPMENT_ROADMAP.md).
 
 ## Como vai funcionar (M1)
 
@@ -41,6 +42,16 @@ uv run jarvis
 ```
 
 Em seguida abra <http://127.0.0.1:8765/api/health>.
+
+### Testar cada parte
+
+| Comando | O que testa |
+|---|---|
+| `uv run jarvis-mic-test` | Microfone e alto-falante |
+| `uv run jarvis-stt-test` | Reconhecimento de fala (Whisper) |
+| `uv run jarvis-chat` | Conversa por texto com a IA local |
+| `uv run jarvis-tts-test` | Voz do Jarvis (Piper) |
+| `uv run jarvis-chat --speak` | Conversa com a resposta falada |
 
 ## Documentação
 

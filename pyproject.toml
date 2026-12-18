@@ -17,6 +17,9 @@ dependencies = [
     # PyAV 19 removed av.open(metadata_errors=...), which faster-whisper 1.2.1 uses
     # to decode audio files. Remove the cap once faster-whisper supports it.
     "av>=11,<19",
+    # Text-to-speech. GPL-3.0-or-later (with espeak-ng): see docs/TECHNOLOGY_DECISIONS.md,
+    # TD-05. Imported only by app/services/tts/piper_engine.py. 2.0 drops "import piper".
+    "piper-tts>=1.9.2,<2",
 ]
 
 [project.scripts]
@@ -25,6 +28,7 @@ jarvis-doctor = "app.diagnostics.__main__:main"
 jarvis-mic-test = "app.diagnostics.mic_test:main"
 jarvis-stt-test = "app.diagnostics.stt_test:main"
 jarvis-chat = "app.diagnostics.chat:main"
+jarvis-tts-test = "app.diagnostics.tts_test:main"
 
 [dependency-groups]
 # NVIDIA libraries ctranslate2 (faster-whisper) loads at runtime on Windows.

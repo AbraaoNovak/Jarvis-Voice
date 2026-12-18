@@ -72,3 +72,20 @@ def test_llm_model_has_a_validated_default_and_empty_means_automatic(
     assert Settings().llm_model == "qwen3:4b-instruct-2507-q4_K_M"
     monkeypatch.setenv("JARVIS_LLM_MODEL", "")
     assert Settings().llm_model is None
+
+
+def test_tts_defaults_and_validation() -> None:
+    settings = Settings()
+    assert settings.tts_voice == "pt_BR-cadu-medium"
+    assert len(settings.tts_voice_revision) == 40  # pinned commit, not a moving branch
+    assert settings.voices_dir == settings.models_dir / "piper"
+    for invalid in ({"tts_voice": "../x"}, {"tts_speed": 3.0}, {"tts_volume": 1.5}):
+        with pytest.raises(ValidationError):
+            Settings(**invalid)  # type: ignore[arg-type]
+
+
+def test_empty_output_device_means_system_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JARVIS_AUDIO_OUTPUT_DEVICE", "  ")
+    assert Settings().audio_output_device is None
+    monkeypatch.setenv("JARVIS_AUDIO_OUTPUT_DEVICE", " Alto-falantes ")
+    assert Settings().audio_output_device == "Alto-falantes"

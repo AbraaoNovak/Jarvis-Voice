@@ -46,6 +46,13 @@ Sequência proposta (cada passo testado antes do próximo):
    - [x] Modelo padrão: `qwen3:4b-instruct-2507-q4_K_M`
    - [ ] Desktop (16 GB): avaliar um modelo maior com o mesmo teste
 4. **TTS:** provider Piper (voz pt-BR), síntese por frase e reprodução com interrupção.
+   - [x] Motor Piper, vozes fixadas por commit, frases em streaming, fala com interrupção,
+     `jarvis-tts-test` e `jarvis-chat --speak` (testados com fakes e com o Piper real)
+   - [x] Piper real no ambiente de desenvolvimento: 30x mais rápido que a fala na CPU; primeira
+     fala logo após a primeira frase da resposta
+   - [x] Vozes comparadas pelo Whisper (inteligibilidade): cadu e faber empatam, jeff é a pior
+   - [ ] Teste de audição no notebook e escolha da voz
+   - [ ] `jarvis-chat --speak` no notebook (som real, primeira fala, interrupção)
 5. **Orquestrador:** máquina de estados e eventos via WebSocket.
 6. **Interface React:** painel (status do assistente, microfone, dispositivos, modelo, GPU, conversa,
    controle de voz, atividade) com tema escuro próprio.

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import sys
 from collections.abc import Sequence
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -17,10 +19,12 @@ from app.diagnostics.checks import (
     check_nvidia_gpu,
     check_ollama,
     check_python,
+    check_tts_voice,
     run_command,
 )
 from app.services.audio import AudioUnavailableError
 from app.services.audio.backend import RawDevice
+from app.services.tts import voice_files
 from tests.fakes.audio import FakeBackend
 
 
@@ -250,3 +254,24 @@ def test_ollama_configured_model_matches_latest_tag() -> None:
 def test_ollama_without_configuration_reports_automatic_choice() -> None:
     result = check_ollama("http://o.test", _ollama_with(["qwen3:4b"]))
     assert "qwen3:4b (automático)" in result.summary
+
+
+def test_tts_voice_missing_piper(tmp_path: Path) -> None:
+    result = check_tts_voice(tmp_path, "pt_BR-faber-medium", loader=lambda _name: None)
+    assert result.status is Status.ERROR and "uv sync" in result.summary
+
+
+def test_tts_voice_not_downloaded_yet(tmp_path: Path) -> None:
+    result = check_tts_voice(tmp_path, "pt_BR-faber-medium", loader=lambda _name: sys)
+    assert result.status is Status.WARNING and "jarvis-tts-test" in result.summary
+
+
+def test_tts_voice_installed_reports_license(tmp_path: Path) -> None:
+    files = voice_files(tmp_path, "pt_BR-faber-medium")
+    files.model.parent.mkdir(parents=True)
+    files.model.write_bytes(b"x")
+    files.config.write_text("{}")
+    files.card.write_text("* License: CC-BY-4.0")
+    result = check_tts_voice(tmp_path, "pt_BR-faber-medium", loader=lambda _name: sys)
+    assert result.status is Status.OK
+    assert result.details["license"] == "License: CC-BY-4.0"

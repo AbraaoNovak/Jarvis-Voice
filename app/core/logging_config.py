@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
@@ -78,6 +79,9 @@ def configure_logging(level: LogLevel, log_format: LogFormat) -> None:
 
     # Uvicorn's access log would duplicate our request log and includes query strings.
     logging.getLogger("uvicorn.access").disabled = True
-    # Hugging Face Hub repeats its "unauthenticated requests" notice through logging;
-    # anonymous downloads of public models are expected here.
+    # The Hugging Face Hub server warns about anonymous downloads, which are expected
+    # here (public models and voices). The library sets its own logger level when it
+    # is first imported, usually after this runs, so the environment variable it reads
+    # then is set too. A value chosen by the user is kept.
+    os.environ.setdefault("HF_HUB_VERBOSITY", "error")
     logging.getLogger("huggingface_hub").setLevel(logging.ERROR)

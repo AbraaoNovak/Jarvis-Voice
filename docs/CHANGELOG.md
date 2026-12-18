@@ -35,6 +35,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
   tempos (primeira palavra, tokens/s). `--once` faz uma única pergunta.
 - `jarvis-doctor` acusa erro quando o modelo configurado não está instalado e mostra o modelo em uso.
 
+### Adicionado (voz)
+
+- M1, passo 4 (TTS): serviço `app/services/tts` com o contrato `TextToSpeech` e o Piper rodando na
+  CPU. A resposta é dividida em frases enquanto chega, e cada frase é sintetizada enquanto a
+  anterior toca. A fala pode ser interrompida a qualquer momento.
+- Vozes pt-BR baixadas na primeira vez, de um commit fixo do repositório oficial, com o nome
+  validado. A licença declarada no MODEL_CARD aparece no teste e no `jarvis-doctor`.
+- Voz padrão `pt_BR-cadu-medium` (CC0 de ponta a ponta), configurável por `JARVIS_TTS_*`.
+- `jarvis-tts-test`: testa e compara vozes, mede a velocidade e salva o áudio com `--save`.
+- `jarvis-chat --speak`: as respostas também são faladas.
+- `jarvis-doctor` verifica o Piper e a voz instalada.
+- Saída de áudio configurável por nome (`JARVIS_AUDIO_OUTPUT_DEVICE`).
+- Dependência: `piper-tts` (GPL-3.0; ver TD-05 e TD-12).
+
 ### Alterado (LLM)
 
 - Modelo padrão fixo: `qwen3:4b-instruct-2507-q4_K_M`, validado no notebook. Antes, sem configuração, o Jarvis usava o
@@ -45,6 +59,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - `jarvis-chat` mostra quanto tempo o modelo levou para ler o pedido.
 
 ### Corrigido
+
+- O aviso do Hugging Face sobre downloads anônimos voltava a aparecer duas vezes, porque a
+  biblioteca reconfigura o próprio log quando é importada, depois do Jarvis. Agora ele é
+  silenciado por `HF_HUB_VERBOSITY`, que vale na importação (o valor escolhido pelo usuário é
+  respeitado).
 
 - `jarvis-chat` parecia travado: não avisava durante a carga do modelo e ignorava o raciocínio do
   modelo, que chegava num campo separado ou, nos modelos que sempre raciocinam, misturado à

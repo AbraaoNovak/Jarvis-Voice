@@ -83,6 +83,21 @@ class Settings(BaseSettings):
     llm_think: bool = False
     llm_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
 
+    # Text-to-speech (Piper, on the CPU: the GPU memory stays for STT and the LLM).
+    tts_voice: str = Field(
+        default="pt_BR-cadu-medium",
+        pattern=r"^[a-z]{2,3}_[A-Z]{2}-[a-z0-9_]{1,40}-(x_low|low|medium|high)$",
+    )
+    # Commit of rhasspy/piper-voices the voice is downloaded from. Pinned: a moving
+    # branch could change the voice (or its license) without notice.
+    tts_voice_revision: str = Field(
+        default="890beba2eedb4aa016bdea94cd4f8b0b47dfd359", pattern=r"^[A-Za-z0-9._-]{1,64}$"
+    )
+    tts_speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    tts_volume: float = Field(default=1.0, ge=0.0, le=1.0)
+    # Output device by (part of its) name; empty = the system default.
+    audio_output_device: str | None = Field(default=None, max_length=200)
+
     @field_validator("stt_model", "llm_model", mode="before")
     @classmethod
     def _validate_model_name(cls, value: object) -> object:
@@ -91,6 +106,13 @@ class Settings(BaseSettings):
         if not isinstance(value, str):
             raise ValueError("model name must be text")
         return validate_model_name(value)
+
+    @field_validator("audio_output_device", mode="before")
+    @classmethod
+    def _empty_device_means_default(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
 
     @model_validator(mode="after")
     def _refuse_accidental_network_exposure(self) -> Settings:
@@ -105,6 +127,10 @@ class Settings(BaseSettings):
     def models_dir(self) -> Path:
         """Downloaded model weights (ignored by Git, like the rest of data/)."""
         return self.data_dir / "models"
+
+    @property
+    def voices_dir(self) -> Path:
+        return self.models_dir / "piper"
 
     @property
     def api_docs_enabled(self) -> bool:

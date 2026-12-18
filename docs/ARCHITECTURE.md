@@ -64,8 +64,11 @@ IDLE ──(segurar botão)──▶ LISTENING ──(soltar)──▶ TRANSCRIB
   `TextDelta`, venha ele no campo `thinking` do Ollama ou escrito no texto entre `<think>` e
   `</think>`. O evento final (`ChatCompleted`) traz a resposta limpa, que é a única guardada no
   histórico e, no passo 4, a única falada.
-- **TTS:** o texto é dividido em frases. Cada frase é sintetizada e tocada assim que fica pronta
-  (*pipelining*), o que reduz a latência até a primeira fala.
+- **TTS:** o texto é dividido em frases enquanto chega do LLM. Cada frase é sintetizada numa thread
+  e tocada assim que fica pronta, enquanto a próxima já é sintetizada (*pipelining*, fila de até 4
+  frases). A primeira fala sai logo depois da primeira frase, e não da resposta inteira. Antes de
+  falar, o texto perde links, markdown e emojis. O Piper roda na CPU, cerca de 30 vezes mais
+  rápido que a fala, e deixa a VRAM para o STT e o LLM.
 - **Interrupção:** "parar" cancela as tarefas assíncronas em andamento (LLM e TTS) e esvazia a fila
   de reprodução.
 
@@ -117,7 +120,14 @@ app/
                        prompts.py         instruções do assistente em pt-BR, data e hora locais
                        conversation.py    histórico limitado por turnos e caracteres
                        reasoning.py       separa o raciocínio (<think>) da resposta, em streaming
-  diagnostics/         `jarvis-doctor`, `jarvis-mic-test`, `jarvis-stt-test`, `jarvis-chat`
+  services/tts/        base.py            contrato TextToSpeech e SpeechAudio
+                       piper_engine.py    Piper na CPU (único módulo que importa o piper_tts)
+                       voices.py          vozes: caminho, download por commit fixo, licença
+                       sentences.py       divide o texto em frases enquanto chega; limpa para fala
+                       speaker.py         sintetiza a próxima frase enquanto a atual toca; parar
+  services/audio/wav.py                   grava WAV só quando o usuário pede
+  diagnostics/         `jarvis-doctor`, `jarvis-mic-test`, `jarvis-stt-test`, `jarvis-chat`,
+                       `jarvis-tts-test`
 tests/unit, tests/integration
 scripts/fetch_references.py   baixa as referências nos commits auditados
 references/manifest.toml      lista auditada de repositórios de referência

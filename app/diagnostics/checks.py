@@ -15,6 +15,7 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -30,6 +31,7 @@ from app.services.audio import (
     load_backend,
 )
 from app.services.stt.cuda import prepare_cuda_libraries
+from app.services.tts.voices import declared_license, voice_files
 
 SUPPORTED_PYTHON = ((3, 11), (3, 12))
 RECOMMENDED_PYTHON = (3, 12)
@@ -269,6 +271,31 @@ def check_audio_devices(loader: Callable[[], AudioBackend] = load_backend) -> Ch
     )
 
 
+def check_tts_voice(
+    voices_dir: Path, voice: str, loader: ModuleLoader = optional_import
+) -> CheckResult:
+    """Piper installed and the configured voice downloaded (without loading it)."""
+    if loader("piper_tts") is None:
+        return CheckResult(
+            "tts_voice", Status.ERROR, "Piper não instalado. Rode 'uv sync' na pasta do projeto."
+        )
+    files = voice_files(voices_dir, voice)
+    if not files.installed:
+        return CheckResult(
+            "tts_voice",
+            Status.WARNING,
+            f"Voz {voice} ainda não baixada. O 'jarvis-tts-test' baixa e testa a voz.",
+            {"voice": voice},
+        )
+    license_text = declared_license(files.card)
+    return CheckResult(
+        "tts_voice",
+        Status.OK,
+        f"Voz {voice} instalada. Teste com 'jarvis-tts-test'.",
+        {"voice": voice, "license": license_text},
+    )
+
+
 def check_ollama(
     base_url: str, client: httpx.Client | None = None, configured_model: str | None = None
 ) -> CheckResult:
@@ -320,6 +347,7 @@ def run_all_checks(settings: Settings) -> list[CheckResult]:
         check_nvidia_gpu(),
         check_ctranslate2_cuda(),
         check_audio_devices(),
+        check_tts_voice(settings.voices_dir, settings.tts_voice),
         check_ollama(
             str(settings.ollama_base_url).rstrip("/"), configured_model=settings.llm_model
         ),

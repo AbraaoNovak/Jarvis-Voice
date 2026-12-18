@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+
+import pytest
 
 from app.core.logging_config import (
     ConsoleFormatter,
     CorrelationIdFilter,
     JsonFormatter,
+    configure_logging,
     correlation_id_var,
 )
 
@@ -47,3 +51,15 @@ def test_console_formatter_includes_extras() -> None:
     line = ConsoleFormatter().format(_record("done", status=200))
     assert "done" in line
     assert "status=200" in line
+
+
+def test_hugging_face_notices_are_quiet_unless_the_user_chose(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("HF_HUB_VERBOSITY", raising=False)
+    configure_logging("INFO", "console")
+    assert os.environ["HF_HUB_VERBOSITY"] == "error"
+
+    monkeypatch.setenv("HF_HUB_VERBOSITY", "info")
+    configure_logging("INFO", "console")
+    assert os.environ["HF_HUB_VERBOSITY"] == "info"

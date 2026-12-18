@@ -1,7 +1,8 @@
-"""Text chat with the local model: ``jarvis-chat``.
+"""Chat with the local model: ``jarvis-chat``.
 
 Tests the language model, its latency and the assistant instructions without
-the voice pipeline. Nothing is saved; the context lives only while it runs.
+speech recognition. With --speak, answers are also spoken, sentence by sentence,
+while they are generated. Nothing is saved; the context lives only while it runs.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
 from app.core.config import Settings, get_settings_or_exit, validate_model_name
@@ -22,6 +24,15 @@ from app.services.ai import (
     ThinkingDelta,
     ollama_from_settings,
 )
+from app.services.audio import (
+    AudioError,
+    DeviceKind,
+    Player,
+    list_devices,
+    load_backend,
+    select_device,
+)
+from app.services.tts import PiperEngine, Speaker, SpeechResult, TtsError, config_from_settings
 
 EXIT_COMMANDS = {"/sair", "/exit", "/quit"}
 CLEAR_COMMAND = "/limpar"
@@ -53,55 +64,110 @@ def format_stats(stats: ChatStats | None) -> str:
 
 
 @dataclass
+class _Answer:
+    printed_text: bool = False
+    marked_thinking: bool = False
+    stats: ChatStats | None = None
+    text: str = ""
+
+
+@dataclass
 class ChatSession:
     """One console conversation: the model, its history and what was already said."""
 
     llm: ChatModel
     conversation: Conversation = field(default_factory=Conversation)
     thinking_expected: bool = False
+    speaker: Speaker | None = None
     _reasoning_warned: bool = False
 
     async def ask(self, text: str) -> bool:
-        """Stream one answer to the console. Returns False on failure or no answer.
+        """Print (and speak, with a speaker) one answer. Returns False on failure.
 
-        Reasoning is not printed (only a marker): it is not part of the answer.
+        Reasoning is not printed (only a marker) nor spoken: it is not part of the answer.
         """
         print("Jarvis: ", end="", flush=True)
-        printed_text = False
-        marked_thinking = False
-        stats: ChatStats | None = None
-        answer = ""
+        answer = _Answer()
+        pieces = self._answer_pieces(text, answer)
+        speech: SpeechResult | None = None
         try:
-            async for event in self.llm.stream_chat(self.conversation.messages_for(text)):
-                if isinstance(event, TextDelta):
-                    printed_text = True
-                    print(event.text, end="", flush=True)
-                elif isinstance(event, ThinkingDelta):
-                    if not marked_thinking and not printed_text:
-                        print("(pensando…) ", end="", flush=True)
-                        marked_thinking = True
-                else:
-                    stats, answer = event.stats, event.answer
-        except AiError as exc:
+            if self.speaker is None:
+                async for _piece in pieces:
+                    pass
+            else:
+                speech = await self.speaker.speak_stream(pieces)
+        except (AiError, TtsError) as exc:
             print(f"\nErro: {exc}", file=sys.stderr)
             return False
 
-        if answer:
-            self.conversation.record(text, answer)
+        if answer.text:
+            self.conversation.record(text, answer.text)
         else:
             print("(sem resposta)", end="")
-        print(f"\n{format_stats(stats)}")
+        print(f"\n{format_stats(answer.stats)}")
+        if speech is not None and speech.first_audio_seconds is not None:
+            print(format_speech(speech))
+        stats = answer.stats
         if stats is not None:
-            if stats.reasoning_in_answer and answer:
+            if stats.reasoning_in_answer and answer.text:
                 # Reasoning was printed before it could be recognized: show the real answer.
-                print(f"Resposta, sem o raciocínio: {answer}")
+                print(f"Resposta, sem o raciocínio: {answer.text}")
             if stats.thought and not self.thinking_expected and not self._reasoning_warned:
                 print(REASONING_HINT, file=sys.stderr)
                 self._reasoning_warned = True
-        return bool(answer)
+        return bool(answer.text)
+
+    async def _answer_pieces(self, text: str, answer: _Answer) -> AsyncIterator[str]:
+        """Print the answer as it streams and hand the same pieces on (to the voice)."""
+        async for event in self.llm.stream_chat(self.conversation.messages_for(text)):
+            if isinstance(event, TextDelta):
+                answer.printed_text = True
+                print(event.text, end="", flush=True)
+                yield event.text
+            elif isinstance(event, ThinkingDelta):
+                if not answer.marked_thinking and not answer.printed_text:
+                    print("(pensando…) ", end="", flush=True)
+                    answer.marked_thinking = True
+            else:
+                answer.stats, answer.text = event.stats, event.answer
 
 
-async def run(settings: Settings, model: str | None, once: str | None) -> int:
+def format_speech(speech: SpeechResult) -> str:
+    parts = [f"primeira fala em {speech.first_audio_seconds:.2f} s"]
+    if speech.real_time_factor is not None:
+        parts.append(f"síntese {speech.real_time_factor:.2f}x o tempo da fala")
+    if speech.interrupted:
+        parts.append("interrompida")
+    return "[voz: " + " · ".join(parts) + "]"
+
+
+def create_speaker(settings: Settings) -> Speaker:
+    """Load the voice and open the output device. Raises TtsError or AudioError."""
+    engine = PiperEngine(
+        config_from_settings(settings),
+        on_download=lambda voice: print(f"Baixando a voz {voice} (só na primeira vez)..."),
+    )
+    info = engine.load()
+    backend = load_backend()
+    selection = select_device(
+        list_devices(backend), DeviceKind.OUTPUT, settings.audio_output_device
+    )
+    print(
+        f"Voz: {info.voice}, pronta em {info.load_seconds:.1f} s. Saída: {selection.device.name}."
+    )
+    return Speaker(engine, Player(backend), selection.device, volume=settings.tts_volume)
+
+
+async def run(
+    settings: Settings, model: str | None, once: str | None, *, speak: bool = False
+) -> int:
+    speaker: Speaker | None = None
+    if speak:
+        try:
+            speaker = await asyncio.to_thread(create_speaker, settings)
+        except (TtsError, AudioError) as exc:
+            print(f"Erro na voz: {exc}", file=sys.stderr)
+            return 1
     async with ollama_from_settings(settings, model) as llm:
         try:
             chosen = await llm.resolve_model()
@@ -110,7 +176,7 @@ async def run(settings: Settings, model: str | None, once: str | None) -> int:
         except AiError as exc:
             print(f"\nErro: {exc}", file=sys.stderr)
             return 1
-        session = ChatSession(llm, thinking_expected=settings.llm_think)
+        session = ChatSession(llm, thinking_expected=settings.llm_think, speaker=speaker)
         if once is not None:
             return 0 if await session.ask(once) else 1
 
@@ -140,19 +206,20 @@ def model_argument(value: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Conversa por texto com o modelo local.")
+    parser = argparse.ArgumentParser(description="Conversa com o modelo local, por texto ou voz.")
     parser.add_argument(
         "--model",
         type=model_argument,
         help="modelo do Ollama (padrão: JARVIS_LLM_MODEL)",
     )
     parser.add_argument("--once", metavar="PERGUNTA", help="faz uma pergunta e sai")
+    parser.add_argument("--speak", action="store_true", help="também fala as respostas (Piper)")
     args = parser.parse_args(argv)
 
     settings = get_settings_or_exit()
     configure_logging("WARNING", "console")
     try:
-        return asyncio.run(run(settings, args.model, args.once))
+        return asyncio.run(run(settings, args.model, args.once, speak=args.speak))
     except KeyboardInterrupt:
         return 130
 
