@@ -2,14 +2,22 @@
 
 Everything else depends on the ``AudioBackend`` protocol, so tests run with a
 fake backend and machines without PortAudio can still import the package.
+
+Every PortAudio call, initialization included, runs on one dedicated thread
+(``AudioThread``). PortAudio is not thread-safe, and on Windows WASAPI keeps COM
+objects that belong to the thread that initialized it: a stream started from
+another thread can fail with "Unanticipated host error". Callers may use the
+backend from any thread; audio callbacks still run on PortAudio's own threads.
 """
 
 from __future__ import annotations
 
 import importlib
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar
 
 import numpy as np
 import numpy.typing as npt
@@ -17,6 +25,7 @@ import numpy.typing as npt
 from app.services.audio.errors import AudioStreamError, AudioUnavailableError
 
 AudioBlock = npt.NDArray[np.float32]
+T = TypeVar("T")
 
 # (block of shape [frames, channels], True if the driver reported an over/underflow)
 InputCallback = Callable[[AudioBlock, bool], None]
@@ -72,16 +81,37 @@ class AudioBackend(Protocol):
     ) -> AudioStream: ...
 
 
-class _GuardedStream:
-    """Translates PortAudio exceptions into ``AudioStreamError``."""
+class AudioThread:
+    """Runs functions on one long-lived thread, in order, and returns their results."""
 
-    def __init__(self, stream: Any, error_type: type[Exception]) -> None:
+    def __init__(self, name: str = "jarvis-portaudio") -> None:
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=name)
+        self._ident: int | None = None
+
+    def run(self, function: Callable[[], T]) -> T:
+        if threading.get_ident() == self._ident:  # already on it: avoid a deadlock
+            return function()
+        return self._executor.submit(self._call, function).result()
+
+    def _call(self, function: Callable[[], T]) -> T:
+        self._ident = threading.get_ident()
+        return function()
+
+
+_AUDIO_THREAD = AudioThread()
+
+
+class _GuardedStream:
+    """Runs stream calls on the audio thread; PortAudio errors become ``AudioStreamError``."""
+
+    def __init__(self, stream: Any, error_type: type[Exception], thread: AudioThread) -> None:
         self._stream = stream
         self._error_type = error_type
+        self._thread = thread
 
     def _call(self, method: str) -> None:
         try:
-            getattr(self._stream, method)()
+            self._thread.run(getattr(self._stream, method))
         except self._error_type as exc:
             raise AudioStreamError(f"Falha no dispositivo de áudio: {exc}") from exc
 
@@ -98,10 +128,17 @@ class _GuardedStream:
 class SoundDeviceBackend:
     """``AudioBackend`` implemented with the ``sounddevice`` module."""
 
-    def __init__(self, sd: Any) -> None:
+    def __init__(self, sd: Any, thread: AudioThread = _AUDIO_THREAD) -> None:
         self._sd = sd
+        self._thread = thread
 
     def host_apis(self) -> list[HostApi]:
+        return self._thread.run(self._host_apis)
+
+    def devices(self) -> list[RawDevice]:
+        return self._thread.run(self._devices)
+
+    def _host_apis(self) -> list[HostApi]:
         return [
             HostApi(
                 index=index,
@@ -112,7 +149,7 @@ class SoundDeviceBackend:
             for index, api in enumerate(self._sd.query_hostapis())
         ]
 
-    def devices(self) -> list[RawDevice]:
+    def _devices(self) -> list[RawDevice]:
         return [
             RawDevice(
                 index=int(dev["index"]),
@@ -145,8 +182,8 @@ class SoundDeviceBackend:
         def _callback(indata: AudioBlock, _frames: int, _time: Any, status: Any) -> None:
             callback(indata, bool(status))
 
-        try:
-            stream = self._sd.InputStream(
+        def _open() -> Any:
+            return self._sd.InputStream(
                 device=device,
                 samplerate=sample_rate,
                 channels=channels,
@@ -155,9 +192,12 @@ class SoundDeviceBackend:
                 callback=_callback,
                 extra_settings=self._extra_settings(device),
             )
+
+        try:
+            stream = self._thread.run(_open)
         except self._sd.PortAudioError as exc:
             raise AudioStreamError(f"Não foi possível abrir o microfone: {exc}") from exc
-        return _GuardedStream(stream, self._sd.PortAudioError)
+        return _GuardedStream(stream, self._sd.PortAudioError, self._thread)
 
     def open_output(
         self,
@@ -175,8 +215,8 @@ class SoundDeviceBackend:
             if not callback(outdata):
                 raise stop_signal  # PortAudio still plays this last block
 
-        try:
-            stream = self._sd.OutputStream(
+        def _open() -> Any:
+            return self._sd.OutputStream(
                 device=device,
                 samplerate=sample_rate,
                 channels=channels,
@@ -186,15 +226,19 @@ class SoundDeviceBackend:
                 finished_callback=on_finished,
                 extra_settings=self._extra_settings(device),
             )
+
+        try:
+            stream = self._thread.run(_open)
         except self._sd.PortAudioError as exc:
             raise AudioStreamError(f"Não foi possível abrir a saída de áudio: {exc}") from exc
-        return _GuardedStream(stream, self._sd.PortAudioError)
+        return _GuardedStream(stream, self._sd.PortAudioError, self._thread)
 
 
 def load_backend() -> AudioBackend:
     """Load PortAudio lazily. Raises ``AudioUnavailableError`` with a helpful message."""
     try:
-        sd = importlib.import_module("sounddevice")
+        # Importing sounddevice initializes PortAudio: do it on the audio thread too.
+        sd = _AUDIO_THREAD.run(lambda: importlib.import_module("sounddevice"))
     except (ImportError, OSError) as exc:
         raise AudioUnavailableError(
             "Biblioteca de áudio (PortAudio) indisponível. No Windows ela vem com o "

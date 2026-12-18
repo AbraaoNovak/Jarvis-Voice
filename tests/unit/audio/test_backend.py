@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from types import SimpleNamespace
 from typing import Any
 
@@ -9,7 +10,7 @@ import numpy as np
 import pytest
 
 from app.services.audio import backend as backend_module
-from app.services.audio.backend import SoundDeviceBackend, load_backend
+from app.services.audio.backend import AudioThread, SoundDeviceBackend, load_backend
 from app.services.audio.errors import AudioStreamError, AudioUnavailableError
 
 
@@ -152,3 +153,76 @@ def test_missing_portaudio_is_reported_clearly(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(backend_module.importlib, "import_module", broken_import)
     with pytest.raises(AudioUnavailableError, match="PortAudio"):
         load_backend()
+
+
+class ThreadRecordingStream(FakeStream):
+    def __init__(self, threads: list[int], **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.threads = threads
+        threads.append(threading.get_ident())
+
+    def start(self) -> None:
+        self.threads.append(threading.get_ident())
+
+    def close(self) -> None:
+        self.threads.append(threading.get_ident())
+
+
+def test_every_portaudio_call_runs_on_one_thread_whoever_calls() -> None:
+    # Windows WASAPI fails when streams are used from a thread other than the one
+    # that initialized PortAudio; jarvis-chat --speak calls from worker threads.
+    threads: list[int] = []
+    sd = fake_sd()
+    original_query = sd.query_devices
+
+    def query_devices(index: int | None = None) -> Any:
+        threads.append(threading.get_ident())
+        return original_query(index)
+
+    sd.query_devices = query_devices
+    sd.OutputStream = lambda **kwargs: ThreadRecordingStream(threads, **kwargs)
+    backend = SoundDeviceBackend(sd, AudioThread())
+
+    def use() -> None:
+        backend.devices()
+        stream = backend.open_output(
+            device=0,
+            sample_rate=48000,
+            channels=2,
+            block_size=960,
+            callback=lambda _out: False,
+            on_finished=lambda: None,
+        )
+        stream.start()
+        stream.close()
+
+    workers = [threading.Thread(target=use) for _ in range(3)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join()
+    use()  # and from the test's own thread
+    assert len(threads) >= 16
+    assert len(set(threads)) == 1
+    assert threads[0] != threading.get_ident()
+
+
+def test_audio_thread_returns_results_errors_and_allows_nested_calls() -> None:
+    audio = AudioThread()
+    assert audio.run(lambda: audio.run(lambda: 42)) == 42  # nested: no deadlock
+    with pytest.raises(ZeroDivisionError):
+        audio.run(lambda: 1 / 0)
+    assert audio.run(threading.get_ident) == audio.run(threading.get_ident)
+
+
+def test_portaudio_is_initialized_on_the_audio_thread(monkeypatch: pytest.MonkeyPatch) -> None:
+    importing_thread: list[int] = []
+
+    def fake_import(name: str) -> Any:
+        importing_thread.append(threading.get_ident())
+        return fake_sd()
+
+    monkeypatch.setattr(backend_module.importlib, "import_module", fake_import)
+    load_backend()
+    assert importing_thread[0] != threading.get_ident()
+    assert backend_module._AUDIO_THREAD.run(threading.get_ident) == importing_thread[0]

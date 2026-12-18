@@ -99,6 +99,13 @@ class ChatSession:
         except (AiError, TtsError) as exc:
             print(f"\nErro: {exc}", file=sys.stderr)
             return False
+        except AudioError as exc:
+            print(
+                f"\nErro de áudio: {exc}\nTeste a saída com 'jarvis-mic-test' ou escolha outra em "
+                "JARVIS_AUDIO_OUTPUT_DEVICE.",
+                file=sys.stderr,
+            )
+            return False
 
         if answer.text:
             self.conversation.record(text, answer.text)

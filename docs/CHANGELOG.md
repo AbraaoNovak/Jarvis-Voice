@@ -60,6 +60,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ### Corrigido
 
+- `jarvis-chat --speak` falhava no notebook ao tocar a fala ("Unanticipated host error"; o texto
+  "WDM-KS" da mensagem é um erro antigo que o PortAudio guarda de forma global). O PortAudio não é
+  thread-safe, e no Windows o WASAPI usa objetos COM da thread que o inicializou, mas a fala era
+  tocada a partir de outras threads. Agora toda chamada ao PortAudio, inclusive a inicialização,
+  roda numa única thread dedicada.
+- Uma falha de áudio no `jarvis-chat` aparecia como traceback e encerrava o programa. Agora vira
+  uma mensagem clara, e a conversa continua.
+
 - O aviso do Hugging Face sobre downloads anônimos voltava a aparecer duas vezes, porque a
   biblioteca reconfigura o próprio log quando é importada, depois do Jarvis. Agora ele é
   silenciado por `HF_HUB_VERBOSITY`, que vale na importação (o valor escolhido pelo usuário é

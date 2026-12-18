@@ -54,6 +54,10 @@ IDLE ──(segurar botão)──▶ LISTENING ──(soltar)──▶ TRANSCRIB
 - **Captura:** o backend abre o microfone escolhido com `sounddevice` na taxa nativa, converte para
   mono e reamostra para 16 kHz em `float32`. Os níveis RMS e de pico (~20 por segundo) vão para a
   interface, para medir o microfone de verdade.
+- **Uma thread só para o PortAudio.** Toda chamada ao PortAudio (inicializar, listar, abrir,
+  iniciar e fechar streams) roda numa thread dedicada. O PortAudio não é thread-safe, e no
+  Windows o WASAPI usa objetos COM presos à thread que o inicializou. Os callbacks de áudio
+  continuam nas threads do próprio PortAudio.
 - **Áudio fica em memória.** Nenhuma gravação vai para o disco, a menos que você ative a retenção.
 - **STT:** faster-whisper com `language="pt"` e o VAD Silero embutido, para cortar o silêncio.
 - **LLM:** streaming do Ollama pela API nativa (`/api/chat`). Os tokens aparecem na tela conforme

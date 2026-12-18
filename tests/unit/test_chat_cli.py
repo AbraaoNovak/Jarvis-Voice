@@ -16,6 +16,7 @@ from app.services.ai import (
     TextDelta,
     ThinkingDelta,
 )
+from app.services.audio import AudioStreamError
 from app.services.tts import Speaker
 from tests.fakes.tts import DEVICE, FakePlayer, FakeTts
 
@@ -193,3 +194,19 @@ def test_voice_failure_is_reported_and_turn_not_recorded(
     assert not asyncio.run(session.ask("Oi"))
     assert len(session.conversation) == 0
     assert "voz quebrada" in capsys.readouterr().err
+
+
+def test_audio_failure_is_a_message_not_a_crash(capsys: pytest.CaptureFixture[str]) -> None:
+    class BrokenPlayer(FakePlayer):
+        def play(self, *args: object, **kwargs: object) -> bool:
+            raise AudioStreamError("Falha no dispositivo de áudio: Unanticipated host error")
+
+    speaker = Speaker(FakeTts(), BrokenPlayer(), DEVICE)  # type: ignore[arg-type]
+    session = chat.ChatSession(FakeLlm(), speaker=speaker)
+    assert not asyncio.run(session.ask("Oi"))
+    assert len(session.conversation) == 0
+    err = capsys.readouterr().err
+    assert "Erro de áudio" in err and "jarvis-mic-test" in err
+    # the session keeps working for the next question
+    session.speaker = Speaker(FakeTts(), FakePlayer(), DEVICE)  # type: ignore[arg-type]
+    assert asyncio.run(session.ask("Oi de novo"))

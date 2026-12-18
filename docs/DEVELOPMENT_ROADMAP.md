@@ -52,7 +52,10 @@ Sequência proposta (cada passo testado antes do próximo):
      fala logo após a primeira frase da resposta
    - [x] Vozes comparadas pelo Whisper (inteligibilidade): cadu e faber empatam, jeff é a pior
    - [ ] Teste de audição no notebook e escolha da voz
-   - [ ] `jarvis-chat --speak` no notebook (som real, primeira fala, interrupção)
+   - [x] `jarvis-tts-test` no notebook: síntese 20x mais rápida que a fala (fator 0,05), som no
+     headset
+   - [ ] `jarvis-chat --speak` no notebook: a 1ª tentativa falhou ao tocar a fala (PortAudio usado
+     de várias threads); corrigido, falta confirmar
 5. **Orquestrador:** máquina de estados e eventos via WebSocket.
 6. **Interface React:** painel (status do assistente, microfone, dispositivos, modelo, GPU, conversa,
    controle de voz, atividade) com tema escuro próprio.
