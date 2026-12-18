@@ -64,6 +64,9 @@ IDLE ──(segurar botão)──▶ LISTENING ──(soltar)──▶ TRANSCRIB
   chegam. O raciocínio (`think`) fica desligado para responder rápido; o modelo fica carregado por
   `JARVIS_LLM_KEEP_ALIVE` (10 min) para a próxima pergunta não pagar a carga. O histórico enviado é
   limitado (8 turnos, 12 mil caracteres) para caber no contexto e manter a latência.
+- **O Jarvis só diz que faz o que faz.** As instruções listam, a partir de `CAPABILITIES` e
+  `UNAVAILABLE` em `prompts.py`, o que ele consegue fazer e o que não acessa. Ao ganhar uma
+  ferramenta (M5), o item muda de lista, e o que ele diz sobre si mesmo acompanha.
 - **Raciocínio nunca é resposta.** O provider entrega o raciocínio como `ThinkingDelta`, separado do
   `TextDelta`, venha ele no campo `thinking` do Ollama ou escrito no texto entre `<think>` e
   `</think>`. O evento final (`ChatCompleted`) traz a resposta limpa, que é a única guardada no

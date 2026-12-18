@@ -70,6 +70,7 @@ def test_system_prompt_is_fixed_and_has_the_rules() -> None:
     prompt = build_system_prompt()
     assert "português do Brasil" in prompt
     assert "Nunca invente" in prompt
+    assert "Nunca diga que consegue fazer algo fora da primeira lista" in prompt
     assert prompt == build_system_prompt()  # stable: keeps the server's prompt cache valid
 
 
@@ -95,3 +96,14 @@ def test_tokens_per_second() -> None:
     )
     assert stats.tokens_per_second == pytest.approx(20.0)
     assert ChatStats("m", None, 1.0, None, None).tokens_per_second is None
+
+
+def test_prompt_lists_every_capability_and_every_missing_access() -> None:
+    from app.services.ai.prompts import CAPABILITIES, UNAVAILABLE
+
+    prompt = build_system_prompt()
+    for item in (*CAPABILITIES, *UNAVAILABLE):
+        assert f"- {item}" in prompt
+    # The model was claiming to read files: files must be on the "no access" side.
+    no_access = prompt.split("Você NÃO tem acesso a:")[1]
+    assert "arquivos" in no_access.split("Nunca diga")[0]

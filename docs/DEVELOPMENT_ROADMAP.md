@@ -54,8 +54,11 @@ Sequência proposta (cada passo testado antes do próximo):
    - [ ] Teste de audição no notebook e escolha da voz
    - [x] `jarvis-tts-test` no notebook: síntese 20x mais rápida que a fala (fator 0,05), som no
      headset
-   - [ ] `jarvis-chat --speak` no notebook: a 1ª tentativa falhou ao tocar a fala (PortAudio usado
-     de várias threads); corrigido, falta confirmar
+   - [x] `jarvis-chat --speak` no notebook: a 1ª tentativa falhou ao tocar a fala (PortAudio usado
+     de várias threads). Depois da correção: primeira fala entre 0,40 e 0,80 s depois da pergunta;
+     IA a 83–88 tokens/s e primeira palavra entre 0,22 e 0,34 s
+   - [ ] Honestidade sobre o que o Jarvis acessa: ele disse ler arquivos (falso). Instruções
+     corrigidas; falta confirmar no notebook
 5. **Orquestrador:** máquina de estados e eventos via WebSocket.
 6. **Interface React:** painel (status do assistente, microfone, dispositivos, modelo, GPU, conversa,
    controle de voz, atividade) com tema escuro próprio.

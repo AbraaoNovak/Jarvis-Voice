@@ -60,6 +60,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ### Corrigido
 
+- O Jarvis dizia conseguir ler arquivos, pastas e mensagens, o que é falso. A regra de acesso era
+  uma linha genérica no meio das regras de estilo. Agora as instruções trazem uma lista fechada do
+  que ele faz e do que não acessa, com um exemplo de resposta, geradas de listas no código
+  (`CAPABILITIES` e `UNAVAILABLE`), que mudam junto com as ferramentas no M5.
+
 - `jarvis-chat --speak` falhava no notebook ao tocar a fala ("Unanticipated host error"; o texto
   "WDM-KS" da mensagem é um erro antigo que o PortAudio guarda de forma global). O PortAudio não é
   thread-safe, e no Windows o WASAPI usa objetos COM da thread que o inicializou, mas a fala era
